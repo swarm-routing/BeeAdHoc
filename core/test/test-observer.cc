@@ -243,6 +243,18 @@ void TestObserverStore(Checker& c) {
     const std::size_t at = rec.changes.size();
     c.check(!store.take(99, ForagerType::Energy, 0.6, rng).has_value() && rec.changes.size() == at,
             "nothing to take, nothing reported");
+    // Listing 13.16's rule (#294): a full array rejects the new forager, and
+    // the observer hears neither an add nor a remove.
+    Config rejecting = config;
+    rejecting.fullArrayRejectsNew = true;
+    Recorder quiet;
+    ForagerStore full(rejecting, &quiet);
+    full.put(5, ForagerType::Energy, f(1), 0.0, rng);
+    full.put(5, ForagerType::Energy, f(2), 0.1, rng);
+    const std::size_t heard = quiet.changes.size();
+    full.put(5, ForagerType::Energy, f(3), 0.2, rng);
+    c.check(quiet.changes.size() == heard && full.size(5, ForagerType::Energy) == 2,
+            "a rejected forager is not reported");
 }
 
 }  // namespace beeadhoc::core::test

@@ -6,6 +6,7 @@
 #include "beeadhoc-router.h"
 
 #include "ns3/abort.h"
+#include "ns3/boolean.h"
 #include "ns3/ipv4.h"
 #include "ns3/log.h"
 #include "ns3/loopback-net-device.h"
@@ -58,6 +59,12 @@ TypeId RoutingProtocol::GetTypeId() {
             .SetParent<SwarmRoutingBase>()
             .SetGroupName("BeeAdHoc")
             .AddConstructor<RoutingProtocol>()
+            .AddAttribute("FullArrayRejectsNew",
+                          "A full forager array rejects the incoming forager and keeps the "
+                          "stored ones, as PG 460 Listing 13.16 (#294). Off: the oldest goes.",
+                          BooleanValue(core::Config{}.fullArrayRejectsNew),
+                          MakeBooleanAccessor(&RoutingProtocol::m_fullArrayRejectsNew),
+                          MakeBooleanChecker())
             .AddTraceSource("ScoutTx", "A scout this node sent (mode byte, broadcast, info).",
                             MakeTraceSourceAccessor(&RoutingProtocol::m_scoutTx),
                             "ns3::beeadhoc::RoutingProtocol::ScoutTxCallback")
@@ -80,10 +87,13 @@ swarm::core::EnergySnapshot RoutingProtocol::EnergyPort::snapshot() const {
 void RoutingProtocol::DoInitialize() {
     // The interfaces are up by now (addresses are assigned before the
     // simulation starts), so the node's address is known. The protocol
-    // constants are core::Config's defaults, each sourced in docs/fidelity.md.
+    // constants are core::Config's defaults, each sourced in docs/fidelity.md;
+    // the attributes' defaults are the same.
     const swarm::core::NodeAddress self = ToNodeAddress(MainAddress());
+    core::Config config;
+    config.fullArrayRejectsNew = m_fullArrayRejectsNew;
     m_router = std::make_unique<core::Router>(
-        self, core::Config{}, m_clock, Rng(), Timers(), m_energy,
+        self, config, m_clock, Rng(), Timers(), m_energy,
         [this](const core::ScoutDecision& d) {
             if (d.message) {
                 m_scoutTx(static_cast<uint8_t>(d.message->mode),

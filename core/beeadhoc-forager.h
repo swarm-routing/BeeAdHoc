@@ -63,7 +63,10 @@ public:
     /// store's footprint after each change (see footprint()).
     explicit ForagerStore(const Config& config, swarm::core::IRouterObserver* observer = nullptr);
 
-    /// Stores `f` for `dest`. A full array drops its oldest forager; a new
+    /// Stores `f` for `dest`. A full array drops its oldest forager, or, with
+    /// Config::fullArrayRejectsNew, keeps its foragers and does not store `f`
+    /// (Listing 13.16, #294; the destination's last use and the collection
+    /// below run either way); a new
     /// destination at the cap evicts the least recently used one (ties: the
     /// lowest address). Then, with probability GARBAGE_PROBAB, collects
     /// (Listing 13.14): at 1 without drawing from `rng`.

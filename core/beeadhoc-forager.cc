@@ -93,12 +93,15 @@ void ForagerStore::put(NodeAddress dest, ForagerType type, Forager f, Time now,
         it = entries_.emplace(dest, Entry{}).first;
     }
     auto& array = it->second.arrays[static_cast<std::size_t>(type)];
-    if (array.size() >= std::max<std::size_t>(config_.foragerArraySize, 1)) {
+    const bool full = array.size() >= std::max<std::size_t>(config_.foragerArraySize, 1);
+    if (full && !config_.fullArrayRejectsNew) {
         removed(dest, array.front());
         array.erase(array.begin());
     }
-    added(dest, f);
-    array.push_back(std::move(f));
+    if (!full || !config_.fullArrayRejectsNew) {
+        added(dest, f);
+        array.push_back(std::move(f));
+    }
     it->second.lastUsed = now;
 
     if (config_.garbageProbability >= 1.0 ||

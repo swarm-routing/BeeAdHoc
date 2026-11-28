@@ -93,6 +93,24 @@ void TestForagerArrays(Checker& c) {
     c.check(store.size(7, ForagerType::Energy) == 0, "non-dancing foragers are used once");
 }
 
+void TestForagerArraysRejectNew(Checker& c) {
+    // [PG460] Listing 13.16 (#294): a full type array frees the incoming
+    // forager and keeps the stored ones, behind a default-off switch.
+    Config config;
+    config.foragerArraySize = 3;
+    config.fullArrayRejectsNew = true;
+    ForagerStore store(config);
+    SeededRng rng(1);
+    for (int i = 0; i < 5; ++i)
+        store.put(7, ForagerType::Energy, forager(i, 0, 0.0), 0.0, rng);
+    c.check(store.size(7, ForagerType::Energy) == 3, "the array stops at ARRAYSIZE");
+    std::set<NodeAddress> firstHops;
+    while (auto f = store.take(7, ForagerType::Energy, 0.5, rng))
+        firstHops.insert(f->route[0]);
+    c.check(firstHops == std::set<NodeAddress>{0, 1, 2}, "a full array rejects the new forager");
+    c.check(!Config{}.fullArrayRejectsNew, "the switch is off by default");
+}
+
 void TestForagerChoice(Checker& c) {
     const Config config;
     SeededRng rng(2);
