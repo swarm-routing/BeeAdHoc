@@ -214,6 +214,32 @@ void TestForeignHome(Checker& c) {
     c.check(net.at(1).foragers().destinations() == 0, "a packet for another node is not taken");
 }
 
+void TestPiggybackTcpAcksOnly(Checker& c) {
+    // [PG460] §13.7.1 (#293): with the switch on, a foreign forager rides
+    // home only on a TCP acknowledgement; under UDP it stays in the store
+    // for the swarm (Listing 13.30). Off by default.
+    c.check(!Config{}.piggybackOnTcpAcksOnly, "the switch is off by default");
+    Config config = farScouts();
+    config.piggybackOnTcpAcksOnly = true;
+    Network net(3, config, 12);
+    discover(net, 3);
+    const auto d = net.at(0).routeOutput(2, ForagerType::Energy);
+    c.check(net.carry(d.trailer, ForagerType::Energy).has_value(), "0 -> 2 delivered");
+    c.check(net.at(2).foragers().size(0, ForagerType::Energy) == 1, "a foreign forager at 2");
+
+    // The foreign forager carries the packet (it dances), but none rides home.
+    const auto udp = net.at(2).routeOutput(0, ForagerType::Energy);
+    c.check(udp.action == RouteAction::Unicast && !udp.trailer.piggyback.has_value(),
+            "not a TCP acknowledgement: nothing piggybacked");
+    c.check(net.at(2).foragers().size(0, ForagerType::Energy) == 1, "it stays at 2");
+
+    const auto ack = net.at(2).routeOutput(0, ForagerType::Energy, /*tcpAck=*/true);
+    c.check(ack.action == RouteAction::Unicast && ack.trailer.piggyback.has_value() &&
+                ack.trailer.piggyback->route == std::vector<NodeAddress>{2, 1, 0},
+            "a TCP acknowledgement carries it home");
+    c.check(net.at(2).foragers().size(0, ForagerType::Energy) == 0, "it left 2's store");
+}
+
 void TestDataEndsSearch(Checker& c) {
     Config config;
     config.initialScoutTtl = 10;

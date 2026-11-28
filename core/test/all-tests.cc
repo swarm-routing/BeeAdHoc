@@ -11,7 +11,7 @@ namespace beeadhoc::core::test {
 
 namespace {
 
-constexpr std::array<NamedTest, 34> kTests{{
+constexpr std::array<NamedTest, 35> kTests{{
     {"scout: wire roundtrip", TestScoutRoundtrip},
     {"scout: the decoder fails closed", TestScoutFailsClosed},
     {"scout: seeded fuzz (fails or round-trips to itself)", TestScoutFuzz},
@@ -36,6 +36,7 @@ constexpr std::array<NamedTest, 34> kTests{{
     {"trailer: seeded fuzz (fails or round-trips to itself)", TestTrailerFuzz},
     {"data: FORWARD-chain levels, INPUT-chain foreign forager (#4)", TestForwardChain},
     {"data: one foreign forager piggybacked home (§13.7.1)", TestForeignHome},
+    {"data: piggybacked on TCP acknowledgements only (#293)", TestPiggybackTcpAcksOnly},
     {"data: a packet from the destination ends its search", TestDataEndsSearch},
     {"swarm: wire roundtrip", TestSwarmRoundtrip},
     {"swarm: the decoder fails closed", TestSwarmFailsClosed},

@@ -134,6 +134,9 @@ private:
     /// DoInitialize. Construction sets it from the attribute's default,
     /// core::Config's (#294), so this initializer is never what runs.
     bool m_fullArrayRejectsNew = false;
+    /// Attribute PiggybackOnTcpAcksOnly (#293), set the same way. When on,
+    /// RouteInput and Resume tell the core whether an own packet is a TCP ACK.
+    bool m_piggybackOnTcpAcksOnly = false;
     std::unique_ptr<core::Router> m_router;
     /// Every interface address's broadcast address, sorted (#55): read per
     /// data packet, rebuilt only after the node's addresses change.
