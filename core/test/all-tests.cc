@@ -11,7 +11,7 @@ namespace beeadhoc::core::test {
 
 namespace {
 
-constexpr std::array<NamedTest, 33> kTests{{
+constexpr std::array<NamedTest, 34> kTests{{
     {"scout: wire roundtrip", TestScoutRoundtrip},
     {"scout: the decoder fails closed", TestScoutFailsClosed},
     {"scout: seeded fuzz (fails or round-trips to itself)", TestScoutFuzz},
@@ -19,6 +19,7 @@ constexpr std::array<NamedTest, 33> kTests{{
     {"battery level bins", TestBatteryLevel},
     {"rating (Listing 13.15, #4)", TestRating},
     {"forager arrays: bounded, per type", TestForagerArrays},
+    {"forager arrays: a full array rejects the new one (#294)", TestForagerArraysRejectNew},
     {"forager choice (Listing 13.17)", TestForagerChoice},
     {"forager store: MAXAGE collection, destination cap", TestForagerCollection},
     {"discovery: scout out, back, foragers home", TestDiscovery},

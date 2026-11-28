@@ -130,6 +130,10 @@ private:
     /// mutable reference; SwarmClock is stateless, so this one reads the same.
     SwarmClock m_clock;
     EnergyPort m_energy{*this};
+    /// Attribute FullArrayRejectsNew, written into the core's Config at
+    /// DoInitialize. Construction sets it from the attribute's default,
+    /// core::Config's (#294), so this initializer is never what runs.
+    bool m_fullArrayRejectsNew = false;
     std::unique_ptr<core::Router> m_router;
     /// Every interface address's broadcast address, sorted (#55): read per
     /// data packet, rebuilt only after the node's addresses change.

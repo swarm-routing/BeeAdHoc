@@ -50,8 +50,12 @@ struct Config {
     Time scoutJitterMax = 0.010;
     /// `IPT_BEEADHOC_ARRAYSIZE`: foragers per destination and type, 64
     /// (maintainer decision 2026-11-10, #13). A full array drops its oldest
-    /// forager (repo choice, #36).
+    /// forager (repo choice, #36), unless fullArrayRejectsNew.
     std::size_t foragerArraySize = 64;
+    /// A full type array rejects the incoming forager and keeps the stored
+    /// ones, as [PG460] Listing 13.16 does (#294). Off by default: the default
+    /// stays #36's drop-the-oldest until the maintainer moves it after the A/B.
+    bool fullArrayRejectsNew = false;
     /// `IPT_BEEADHOC_MAXAGE`: 30 s without traffic removes a destination
     /// (maintainer decision 2026-11-10, #13).
     Time maxAge = 30.0;
