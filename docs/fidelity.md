@@ -52,7 +52,7 @@ Parameters carry the same status at the start of their Notes.
 | Key | Citation | Link |
 |---|---|---|
 | F06 | Farooq, *From the wisdom of the hive to intelligent routing in telecommunication networks: a step towards intelligent network management through natural engineering*, PhD thesis, Technische Universität Dortmund, 2006 | <https://doi.org/10.17877/DE290R-58> |
-| PG439 | Bensmann et al., *BEEhive - an Energy-Aware Scheduling and Routing Framework*, Technical report, Universität Dortmund, Fachbereich Informatik, 2004 | <https://doi.org/10.17877/DE290R-14353> |
+| PG439 | Bensmann et al., *BEEhive - an Energy-Aware Scheduling and Routing Framework*, Technical report, Universität Dortmund, Fachbereich Informatik, 2005 | <https://doi.org/10.17877/DE290R-14353> |
 | PG460 | Farooq & Wedde, *BeeAdHoc: an efficient, secure and scalable routing framework for mobile adhoc networks*, Technical report, Technische Universität Dortmund, 2006 | <https://doi.org/10.17877/DE290R-14312> |
 | SwarmCore | Joppi, *ns3-swarm-core*, Zenodo, 2026 | <https://doi.org/10.5281/zenodo.24138628> |
 | W05 | Wedde et al., *BeeAdHoc: an energy efficient routing algorithm for mobile ad hoc networks inspired by bee behavior*, Proceedings of the 7th annual conference on Genetic and evolutionary computation, 2005, pp. 153–160 | <https://doi.org/10.1145/1068009.1068034> |
@@ -72,11 +72,12 @@ it; where they differ, the row records the difference as a version
 difference, not a correction. Their evaluation is read against the
 anchor on #5. [F06] is mostly BeeHive on fixed networks, with BeeAdHoc only as the
 MANET prototype (§1.3): not a BeeAdHoc specification, no row cites it. [PG439]
-is PG 460's predecessor. Its "BeeHive" is the first MANET BeeAdHoc, and its
+is PG 460's predecessor, from 2004 as PG 460 and [F06] cite it (its DOI
+record gives 2005). Its "BeeHive" is the first MANET BeeAdHoc, and its
 ch. 7 specifies an earlier Linux kernel module with the same rating function
 ([PG439] §7.1, p. 151; Listing 7.8, pp. 165–166). This sheet follows PG 460's
-module (#16). [PG439]'s per-run tables are the source of [W05] Table 2's
-control-packet counts (*Anchor history*, corrected 2026-11-28, #292).
+module (#16). [PG439]'s per-run tables hold the same control-packet counts
+as [W05] Table 2 (*Anchor history*, corrected 2026-11-28, #292).
 
 ## Which version of BeeAdHoc
 
@@ -242,12 +243,16 @@ version*), and its DSDV comparison may be thin by the report's own account.
   BeeAdHoc's at 1–5 m/s, equal the received-control-packet column of
   [PG439]'s per-run tables ([PG439] p. 62, Table 5.1; Tables 5.5, 5.19–5.22,
   5.33–5.36, 5.47–5.50; [W05] p. 5, Table 2). Those runs use 2400 × 480 m, a
-  minimum speed of 0 and CBR over **TCP**. So the transport behind Table 2 is
-  TCP, and its "control packets" count received copies, not packets sent.
-  The ratios above hold on that count only. With TCP, [PG460] §13.7.1 also piggybacks foreign foragers on the
-  acknowledgements, which no UDP cell does (#293). A W05-scenario anchor
-  ([#251](https://github.com/swarm-routing/BeeAdHoc/issues/251)) needs these
-  three facts in its pre-registration.
+  minimum speed of 0 and CBR over TCP. Neither paper links Table 2 to those
+  runs, and [W05] §4 describes 2400 × 800 m at 1–20 m/s, so Table 2's
+  scenario and transport stay **unknown: unresolved**. The count match is
+  evidence, not a settlement. The likely reading is that Table 2 reports
+  [PG439]'s TCP runs and counts received copies of control packets, not
+  packets sent; if so, the ratios above hold on that count only, and the
+  runs piggybacked foreign foragers on TCP acknowledgements ([PG460]
+  §13.7.1), which no UDP cell does (#293). A W05-scenario anchor
+  ([#251](https://github.com/swarm-routing/BeeAdHoc/issues/251)) has to
+  settle the scenario, the transport and the count before it pre-registers.
 
 ## Shared plumbing (from the arm)
 
