@@ -52,7 +52,7 @@ Parameters carry the same status at the start of their Notes.
 | Key | Citation | Link |
 |---|---|---|
 | F06 | Farooq, *From the wisdom of the hive to intelligent routing in telecommunication networks: a step towards intelligent network management through natural engineering*, PhD thesis, Technische Universität Dortmund, 2006 | <https://doi.org/10.17877/DE290R-58> |
-| PG439 | Bensmann et al., *BEEhive - an Energy-Aware Scheduling and Routing Framework*, Technical report, Universität Dortmund, Fachbereich Informatik, 2005 | <https://doi.org/10.17877/DE290R-14353> |
+| PG439 | Bensmann et al., *BEEhive - an Energy-Aware Scheduling and Routing Framework*, Technical report, Universität Dortmund, Fachbereich Informatik, 2004 | <https://doi.org/10.17877/DE290R-14353> |
 | PG460 | Farooq & Wedde, *BeeAdHoc: an efficient, secure and scalable routing framework for mobile adhoc networks*, Technical report, Technische Universität Dortmund, 2006 | <https://doi.org/10.17877/DE290R-14312> |
 | SwarmCore | Joppi, *ns3-swarm-core*, Zenodo, 2026 | <https://doi.org/10.5281/zenodo.24138628> |
 | W05 | Wedde et al., *BeeAdHoc: an energy efficient routing algorithm for mobile ad hoc networks inspired by bee behavior*, Proceedings of the 7th annual conference on Genetic and evolutionary computation, 2005, pp. 153–160 | <https://doi.org/10.1145/1068009.1068034> |
@@ -72,8 +72,11 @@ it; where they differ, the row records the difference as a version
 difference, not a correction. Their evaluation is read against the
 anchor on #5. [F06] is mostly BeeHive on fixed networks, with BeeAdHoc only as the
 MANET prototype (§1.3): not a BeeAdHoc specification, no row cites it. [PG439]
-is PG 460's predecessor (BeeHive); it does not specify the Linux module, and
-no row cites it.
+is PG 460's predecessor. Its "BeeHive" is the first MANET BeeAdHoc, and its
+ch. 7 specifies an earlier Linux kernel module with the same rating function
+([PG439] §7.1, p. 151; Listing 7.8, pp. 165–166). This sheet follows PG 460's
+module (#16). [PG439]'s per-run tables are the source of [W05] Table 2's
+control-packet counts (*Anchor history*, corrected 2026-11-28, #292).
 
 ## Which version of BeeAdHoc
 
@@ -115,7 +118,7 @@ version (ch. 3 or ch. 6) ch. 7 ran. See *Anchor candidate*.
 | The rating is capped at `MAX_DANCES` | [PG460] Listing 13.15 | Capped (`CapDances`, default on) | deviation: the arm caps by default. Settled: no cap ([PG460] Listing 13.15, Listing 13.16; maintainer decision 2026-11-10, [#4](https://github.com/swarm-routing/BeeAdHoc/issues/4#issuecomment-6756879325)): Listing 13.15 returns the expression, Listing 13.16 stores it as returned, Listing 13.17 only decrements, and `nr_dances` is a `u8` (Listing 13.12). With every level 7: direct neighbour 8, then 10, 8, 7, 6, 5, 4, 3 for 2 to 8 links, so a cap would bind only at 2 links. `core/` follows the listing (the arm's `CapDances=false`); AntHocNet #806 measured no difference. On 9 and 10 links the rating is 0, kept as printed (maintainer decision 2026-11-10, [#4](https://github.com/swarm-routing/BeeAdHoc/issues/4#issuecomment-6757150463)): the 24-bit info field holds 8 values (§12.1.2; masked to 24 bits in Listing 13.27) and Listing 13.15 reads the 9th and 10th as 0, so such a route never dances. A known quirk of the kernel module, revisited if an energy anchor shows it matters |
 | Forager choice: a random forager of the type; still dancing (dances left, younger than `FORAGER_DANCETIME`) → copied, dances − 1; otherwise removed; older than `FORAGER_LIFETIME` → discarded unless it is the last | [PG460] §13.3, Listing 13.17; [W05] §3.3 | Same (`ForagerStore::Take`) | as written; settled ([PG460] Listing 13.17). [W05] §3.3 agrees: a stochastic choice among the matching foragers, a clone sent with the original's dance number reduced, the original sent and deleted at zero dances, expired foragers not considered. One version difference: in the papers an expired forager is never used ([WF05] Algorithm 3 kills it), where Listing 13.17 still uses the array's last one |
 | 'Own' foragers are used first, 'foreign' ones when none are left | [PG460] §13.7.1 | Same | as written; settled ([PG460] §13.7.1) |
-| With two-way traffic the foreign foragers ride home piggybacked (on the acknowledgements, for TCP) | [PG460] §13.7.1 | One foreign forager piggybacked per data packet toward its owner | as written; settled ([PG460] §13.7.1) for the mechanism; how many per packet is a parameter row (not given) |
+| With two-way traffic the foreign foragers ride home piggybacked on the TCP acknowledgements; under UDP they are not piggybacked and go home in swarm packets | [PG460] §13.7.1, p. 200; [W05] §2.3 | One foreign forager piggybacked per data packet toward its owner, under any transport | deviation: [PG460] §13.7.1 (p. 200) piggybacks on TCP acknowledgements only (corrected 2026-11-28, #292; the earlier "as written" read it as any reverse traffic, which is [W05] §2.3's ns-2 version). Every benchmark cell runs UDP, where the report piggybacks none. Decision on #293; how many per packet is a parameter row (not given) |
 | Swarm trigger: foreign foragers > `SWARMSIZE` and own < `SWARMSIZE_OWN` | [PG460] §13.7.2, Listing 13.30 | Same | as written; settled ([PG460] Listing 13.30). `core/` checks it per destination and type array whenever a delivered data packet leaves a foreign forager (`Router::maybeSwarm`), and only when the adapter gives it a swarm sink. The papers' trigger differs: the difference between foragers coming in from a node and going out to it exceeds a threshold, no value given ([W05] §2.4); a version difference |
 | Swarm packet: `SWARMSIZE` foreign foragers in one source-routed packet, routes reversed by the sender, unpacked into the array at the creator node | [PG460] §13.7.3, §13.7.5, Listing 13.33, Listing 13.35 | Same, but the routes are reversed at home | deviation: the report reverses each forager's route at the node that builds the swarm (§13.7.3); the arm reverses on arrival. Same result if both ends agree; recorded so `core/` follows the report. `core/` (#36 slice 3) reverses at the sender, takes the `SWARMSIZE` oldest foreign foragers of the type, sends the swarm along the first (oldest) one's route (repo choice, #36: the report says one source-routed packet, not which route), and at home rates each forager afresh from its info, as a piggybacked one (Mechanisms above). The swarm is a control kind of its own (`SWARM`, kind byte 3, `core/beeadhoc-swarm.h`) with a version byte (golden rule 3) |
 | Scout: broadcast, each node appends itself; a seen list of (source, destination, id) drops repeats; the destination unicasts the scout back along the reversed route (mode 2); the source turns it into foragers | [PG460] §13.5, Listing 13.21, Listing 13.26, Listing 13.28; [W05] §2.2, §3.2 | Same, except at the destination: the arm consults the seen list before the destination test, so the destination turns back only the first copy of each scout | deviation: the arm answers only the first copy. Settled: the destination answers every copy ([PG460] §13.5, prose after Listing 13.26: the seen list is checked only at a node that is not the destination; [W05] §2.2: the destination sends back "all of the received scouts"; [WF05] Algorithm 2 orders it the same way). `core/` follows the source since [#242](https://github.com/swarm-routing/BeeAdHoc/issues/242): the destination tests for itself before the seen list and records nothing; relays keep the seen list, as written ([PG460] §13.5) |
@@ -145,7 +148,7 @@ version (ch. 3 or ch. 6) ch. 7 ran. See *Anchor candidate*.
 | `IPT_BEEADHOC_SWARMSIZE` | 20 | [PG460] §14.3.2 | settled |
 | `IPT_BEEADHOC_SWARMSIZE_OWN` | 11 | [PG460] §14.3.2 | settled |
 | `HASHSIZE` (destination hash table) | 256 | [PG460] §13.3 | settled; an implementation detail of the kernel table, no behaviour depends on it |
-| `IPT_BEEADHOC_ARRAYSIZE` (foragers per destination and type) | 64 | repo choice (maintainer decision 2026-11-10, [#13](https://github.com/swarm-routing/BeeAdHoc/issues/13#issuecomment-6756886273)): the arm's `ForagerArraySize` | Named in §13.3 (Listing 13.11), no value. A full array drops its oldest forager to take a new one (repo choice, #36: the report does not say) |
+| `IPT_BEEADHOC_ARRAYSIZE` (foragers per destination and type) | 64 | repo choice (maintainer decision 2026-11-10, [#13](https://github.com/swarm-routing/BeeAdHoc/issues/13#issuecomment-6756886273)): the arm's `ForagerArraySize` | Named in §13.3 (Listing 13.11), no value. Full array: the report frees the incoming forager and returns −1, keeping the stored ones ([PG460] Listing 13.16, p. 185). `core/` drops its oldest forager to take the new one instead: deviation (corrected 2026-11-28, #292; it was recorded as a repo choice on the reading that the report does not say). Decision on #294 |
 | `IPT_BEEADHOC_MAXAGE` (garbage collection) | 30 s | repo choice (maintainer decision 2026-11-10, [#13](https://github.com/swarm-routing/BeeAdHoc/issues/13#issuecomment-6756886273)): new (the arm has no collector); well above the 2 s forager lifetime and the gaps of a steady flow, and equal to the hold-queue timeout | Named in §13.3, no value. A destination without traffic for `MAXAGE` is removed (Listing 13.14): a flow that sends less often than every 30 s can lose its foragers between packets (if a collection runs during the gap), and then its next packet waits for a scout. §13.3 also says a timer "will free all foragers after `MAXAGE` seconds"; `core/` reads that as the same age-based collection run every `MAXAGE` (a repo reading, not the report's words). The collection removes idle entries by age; it does not cap the number of destinations held (each destination's arrays are capped by `ARRAYSIZE`); `Destinations held` below does |
 | Destinations held in the forager store | 256, the least recently used (put or take) evicted at the cap | repo choice (#36): golden rule 7 needs a cap and the report gives none; 256 is `HASHSIZE`, the kernel table's bucket count, and least recently used is the destination `MAXAGE` would collect first | Not in the report: the kernel's hash table grows until `MAXAGE` collects |
 | `IPT_BEEADHOC_GARBAGE_PROBAB` | 1 (collect on every put) | repo choice (maintainer decision 2026-11-10, [#13](https://github.com/swarm-routing/BeeAdHoc/issues/13#issuecomment-6756886273)): new (the arm has no collector); the probability spreads the kernel's CPU cost, which does not matter in simulation, and at 1 the collector draws no random number (golden rule 5) | Named in §13.3, no value |
@@ -154,7 +157,7 @@ version (ch. 3 or ch. 6) ch. 7 ran. See *Anchor candidate*.
 | Scout TTL growth and give-up | doubling to 10 (2 → 4 → 8 → 10), two rounds at 10, then the held packets are dropped | repo choice (maintainer decision 2026-11-10, [#5](https://github.com/swarm-routing/BeeAdHoc/issues/5#issuecomment-6756882422)): the arm's ring (`MaxRoundsAtMaxTtl` 2) | §13.5 gives neither |
 | Scout relay jitter | U[0, 10 ms) | repo choice (maintainer decision 2026-11-10, [#13](https://github.com/swarm-routing/BeeAdHoc/issues/13#issuecomment-6756886273)): the arm's `ScoutJitter` | ch. 3 (§3.4): "a small random delayer", no value; none in the Linux module |
 | Hold queue for packets waiting on a scout | 64 packets, 30 s | repo choice (maintainer decision 2026-11-10, [#13](https://github.com/swarm-routing/BeeAdHoc/issues/13#issuecomment-6756886273)): the arm's shared plumbing (ns-3 AODV's defaults) | §12.1.3: "for a short time" |
-| Foreign foragers piggybacked per data packet | 1 | repo choice (maintainer decision 2026-11-10, [#13](https://github.com/swarm-routing/BeeAdHoc/issues/13#issuecomment-6756886273)): the arm's value | §13.7.1 says they are piggybacked, not how many. Which one: the oldest foreign forager of the packet's type for the destination, removed from the store (repo choice, #36: the report does not say; no random draw). At its owner it is stored as an 'own' forager in the carrying packet's type array, rated afresh from the info it carries, as a returned scout is (Listing 13.28; repo choice, #36: the report does not say how its dances are set) |
+| Foreign foragers piggybacked per data packet | 1 | repo choice (maintainer decision 2026-11-10, [#13](https://github.com/swarm-routing/BeeAdHoc/issues/13#issuecomment-6756886273)): the arm's value | Scope: [PG460] §13.7.1 (p. 200) piggybacks only on TCP acknowledgements, and none under UDP, which every benchmark cell runs. `core/` piggybacks on any data packet: deviation (corrected 2026-11-28, #292; decision on #293). Within that scope, §13.7.1 says they are piggybacked, not how many. Which one: the oldest foreign forager of the packet's type for the destination, removed from the store (repo choice, #36: the report does not say; no random draw). At its owner it is stored as an 'own' forager in the carrying packet's type array, rated afresh from the info it carries, as a returned scout is (Listing 13.28; repo choice, #36: the report does not say how its dances are set) |
 
 ## Anchor candidate
 
@@ -222,8 +225,8 @@ version*), and its DSDV comparison may be thin by the report's own account.
   Both papers evaluate the ns-2 BeeAdHoc in ns-2, in a scenario derived from
   Broch et al. (1998): 50 nodes, 2400 × 800 m, random waypoint 1–20 m/s,
   every node a CBR source of 512-bit packets, 1000 s, five runs, against
-  ns-2's DSR, AODV and DSDV ([W05] §4; [WF05] §4). The transport is not
-  stated. Both report BeeAdHoc sending the fewest control packets in every
+  ns-2's DSR, AODV and DSDV ([W05] §4; [WF05] §4). Neither paper states the
+  transport (but see the correction below). Both report BeeAdHoc sending the fewest control packets in every
   setting they show: [W05] Table 2 (pause 60 s, total control packets at four
   speed ranges, 0.50× DSDV's at 1–5 m/s down to 0.41× at 1–20 m/s) and [WF05] Fig. 2–4. So the
   trend `bee-anchor-2` tests is **confirmed**, and the scenario, gate and id
@@ -234,6 +237,17 @@ version*), and its DSDV comparison may be thin by the report's own account.
   "flat over pause time" up to 1000 s rests on [PG460] §7.2.5 alone. The
   three pause times it passed (1, 30, 100 s) lie in or next to the papers'
   range. The MISS verdict stands; this reading qualifies it.
+- **Correction to that re-read (2026-11-28, [#292](https://github.com/swarm-routing/BeeAdHoc/issues/292)).**
+  [W05] Table 2's DSR, AODV and DSDV counts at all four speed ranges, and
+  BeeAdHoc's at 1–5 m/s, equal the received-control-packet column of
+  [PG439]'s per-run tables ([PG439] p. 62, Table 5.1; Tables 5.5, 5.19–5.22,
+  5.33–5.36, 5.47–5.50; [W05] p. 5, Table 2). Those runs use 2400 × 480 m, a
+  minimum speed of 0 and CBR over **TCP**. So the transport behind Table 2 is
+  TCP, and its "control packets" count received copies, not packets sent.
+  The ratios above hold on that count only. With TCP, [PG460] §13.7.1 also piggybacks foreign foragers on the
+  acknowledgements, which no UDP cell does (#293). A W05-scenario anchor
+  ([#251](https://github.com/swarm-routing/BeeAdHoc/issues/251)) needs these
+  three facts in its pre-registration.
 
 ## Shared plumbing (from the arm)
 
