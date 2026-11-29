@@ -50,17 +50,17 @@ struct Config {
     Time scoutJitterMax = 0.010;
     /// `IPT_BEEADHOC_ARRAYSIZE`: foragers per destination and type, 64
     /// (maintainer decision 2026-11-10, #13). A full array drops its oldest
-    /// forager (repo choice, #36), unless fullArrayRejectsNew.
+    /// forager (repo choice, #36) only with fullArrayRejectsNew off.
     std::size_t foragerArraySize = 64;
     /// A full type array rejects the incoming forager and keeps the stored
-    /// ones, as [PG460] Listing 13.16 does (#294). Off by default: the default
-    /// stays #36's drop-the-oldest until the maintainer moves it after the A/B.
-    bool fullArrayRejectsNew = false;
+    /// ones, as [PG460] Listing 13.16 does (#294). On by default (maintainer
+    /// decision, #294); off restores #36's drop-the-oldest.
+    bool fullArrayRejectsNew = true;
     /// A foreign forager rides home only on a TCP acknowledgement; under UDP
-    /// it waits for a swarm, as [PG460] §13.7.1 (p. 200) says (#293). Off by
-    /// default: one rides on every data packet toward its owner (#36) until
-    /// the maintainer moves the default after the A/B.
-    bool piggybackOnTcpAcksOnly = false;
+    /// it waits for a swarm, as [PG460] §13.7.1 (p. 200) says (#293). On by
+    /// default (maintainer decision, #293); off restores #36's one forager on
+    /// every data packet toward its owner.
+    bool piggybackOnTcpAcksOnly = true;
     /// `IPT_BEEADHOC_MAXAGE`: 30 s without traffic removes a destination
     /// (maintainer decision 2026-11-10, #13).
     Time maxAge = 30.0;

@@ -211,6 +211,7 @@ void TestObserverReadOnly(Checker& c) {
 void TestObserverStore(Checker& c) {
     Config config;
     config.foragerArraySize = 2;
+    config.fullArrayRejectsNew = false;  // drop-the-oldest, the cap this part reports
     config.maxDestinations = 2;
     config.garbageProbability = 0.0;
     Recorder rec;

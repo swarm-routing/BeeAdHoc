@@ -81,6 +81,7 @@ void TestRating(Checker& c) {
 void TestForagerArrays(Checker& c) {
     Config config;
     config.foragerArraySize = 3;
+    config.fullArrayRejectsNew = false;  // the switch off: #36's drop-the-oldest
     ForagerStore store(config);
     SeededRng rng(1);
     for (int i = 0; i < 5; ++i)
@@ -138,7 +139,7 @@ void TestForagerForEach(Checker& c) {
 
 void TestForagerArraysRejectNew(Checker& c) {
     // [PG460] Listing 13.16 (#294): a full type array frees the incoming
-    // forager and keeps the stored ones, behind a default-off switch.
+    // forager and keeps the stored ones, on by default.
     Config config;
     config.foragerArraySize = 3;
     config.fullArrayRejectsNew = true;
@@ -151,7 +152,7 @@ void TestForagerArraysRejectNew(Checker& c) {
     while (auto f = store.take(7, ForagerType::Energy, 0.5, rng))
         firstHops.insert(f->route[0]);
     c.check(firstHops == std::set<NodeAddress>{0, 1, 2}, "a full array rejects the new forager");
-    c.check(!Config{}.fullArrayRejectsNew, "the switch is off by default");
+    c.check(Config{}.fullArrayRejectsNew, "the switch is on by default (#294)");
 }
 
 void TestForagerChoice(Checker& c) {
@@ -215,6 +216,7 @@ void TestForagerChoice(Checker& c) {
         // whole, and nothing is taken past it.
         Config small = config;
         small.foragerArraySize = 4;
+        small.fullArrayRejectsNew = false;  // the order below is drop-the-oldest's
         ForagerStore store(small);
         SeededRng put(6);
         for (int i = 0; i < 6; ++i)
