@@ -88,8 +88,11 @@ public:
     /// A data packet of `type` this node originates for `dest` (OUTPUT chain,
     /// [PG460] §12.1.3): a forager's route when one exists; otherwise Queue,
     /// and a scout goes out unless one for `dest` is already out; Drop when
-    /// RXMTLISTLENGTH searches are already out.
-    DataDecision routeOutput(NodeAddress dest, ForagerType type);
+    /// RXMTLISTLENGTH searches are already out. `tcpAck`: the packet is a TCP
+    /// segment with ACK set (the adapter reads its transport header; the core
+    /// never does). With Config::piggybackOnTcpAcksOnly only such a packet
+    /// carries a foreign forager home (§13.7.1, #293); otherwise it is unread.
+    DataDecision routeOutput(NodeAddress dest, ForagerType type, bool tcpAck = false);
 
     /// A data packet in transit at this node (FORWARD chain): the hop after
     /// this node on the trailer's route, having shifted this node's battery

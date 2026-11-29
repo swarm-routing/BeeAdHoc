@@ -56,6 +56,11 @@ struct Config {
     /// ones, as [PG460] Listing 13.16 does (#294). Off by default: the default
     /// stays #36's drop-the-oldest until the maintainer moves it after the A/B.
     bool fullArrayRejectsNew = false;
+    /// A foreign forager rides home only on a TCP acknowledgement; under UDP
+    /// it waits for a swarm, as [PG460] §13.7.1 (p. 200) says (#293). Off by
+    /// default: one rides on every data packet toward its owner (#36) until
+    /// the maintainer moves the default after the A/B.
+    bool piggybackOnTcpAcksOnly = false;
     /// `IPT_BEEADHOC_MAXAGE`: 30 s without traffic removes a destination
     /// (maintainer decision 2026-11-10, #13).
     Time maxAge = 30.0;

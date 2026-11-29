@@ -36,6 +36,7 @@ void TestTrailerFailsClosed(Checker& c);
 void TestTrailerFuzz(Checker& c);
 void TestForwardChain(Checker& c);
 void TestForeignHome(Checker& c);
+void TestPiggybackTcpAcksOnly(Checker& c);
 void TestDataEndsSearch(Checker& c);
 void TestSwarmRoundtrip(Checker& c);
 void TestSwarmFailsClosed(Checker& c);

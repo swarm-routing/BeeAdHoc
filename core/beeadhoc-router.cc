@@ -56,7 +56,7 @@ bool loopFree(const std::vector<NodeAddress>& route) {
 
 }  // namespace
 
-DataDecision Router::routeOutput(NodeAddress dest, ForagerType type) {
+DataDecision Router::routeOutput(NodeAddress dest, ForagerType type, bool tcpAck) {
     if (auto f = store_.take(dest, type, clock_.now(), rng_); f && !f->route.empty()) {
         DataDecision d{RouteAction::Unicast, std::move(f->route), {}};
         d.trailer.route.reserve(d.route.size() + 1);
@@ -64,8 +64,11 @@ DataDecision Router::routeOutput(NodeAddress dest, ForagerType type) {
         d.trailer.route.insert(d.trailer.route.end(), d.route.begin(), d.route.end());
         d.trailer.info = 0;  // the source writes no level (Listing 13.6)
         // One foreign forager rides home to its owner, `dest` (§13.7.1;
-        // fidelity row "Foreign foragers piggybacked per data packet").
-        if (auto home = store_.takeForeign(dest, type, clock_.now())) {
+        // fidelity row "Foreign foragers piggybacked per data packet"); with
+        // piggybackOnTcpAcksOnly, on a TCP acknowledgement only (#293).
+        if (auto home = !config_.piggybackOnTcpAcksOnly || tcpAck
+                            ? store_.takeForeign(dest, type, clock_.now())
+                            : std::nullopt) {
             RouteTrailer::Piggyback p;
             p.route.reserve(home->route.size() + 1);
             p.route.push_back(self_);

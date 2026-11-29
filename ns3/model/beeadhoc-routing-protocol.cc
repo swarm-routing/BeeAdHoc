@@ -12,6 +12,7 @@
 #include "ns3/loopback-net-device.h"
 #include "ns3/node.h"
 #include "ns3/socket.h"
+#include "ns3/tcp-header.h"
 #include "ns3/udp-header.h"
 
 #include <algorithm>
@@ -25,7 +26,17 @@ NS_OBJECT_ENSURE_REGISTERED(RoutingProtocol);
 namespace {
 
 constexpr uint8_t kUdpProtocol = 17;
+constexpr uint8_t kTcpProtocol = 6;
 using swarm::core::RouteAction;
+
+/// A TCP segment with ACK set (#293): `p` is an own packet before its trailer,
+/// so its transport header comes first.
+bool IsTcpAck(Ptr<const Packet> p, const Ipv4Header& header) {
+    if (header.GetProtocol() != kTcpProtocol) return false;
+    TcpHeader tcp;
+    return p->GetSize() >= tcp.GetSerializedSize() && p->PeekHeader(tcp) != 0 &&
+           (tcp.GetFlags() & TcpHeader::ACK) != 0;
+}
 
 }  // namespace
 
@@ -65,6 +76,13 @@ TypeId RoutingProtocol::GetTypeId() {
                           BooleanValue(core::Config{}.fullArrayRejectsNew),
                           MakeBooleanAccessor(&RoutingProtocol::m_fullArrayRejectsNew),
                           MakeBooleanChecker())
+            .AddAttribute("PiggybackOnTcpAcksOnly",
+                          "A foreign forager rides home only on a TCP acknowledgement; under "
+                          "UDP it waits for a swarm, as PG 460 §13.7.1 (#293). Off: on every "
+                          "data packet toward its owner.",
+                          BooleanValue(core::Config{}.piggybackOnTcpAcksOnly),
+                          MakeBooleanAccessor(&RoutingProtocol::m_piggybackOnTcpAcksOnly),
+                          MakeBooleanChecker())
             .AddTraceSource("ScoutTx", "A scout this node sent (mode byte, broadcast, info).",
                             MakeTraceSourceAccessor(&RoutingProtocol::m_scoutTx),
                             "ns3::beeadhoc::RoutingProtocol::ScoutTxCallback")
@@ -92,6 +110,7 @@ void RoutingProtocol::DoInitialize() {
     const swarm::core::NodeAddress self = ToNodeAddress(MainAddress());
     core::Config config;
     config.fullArrayRejectsNew = m_fullArrayRejectsNew;
+    config.piggybackOnTcpAcksOnly = m_piggybackOnTcpAcksOnly;
     m_router = std::make_unique<core::Router>(
         self, config, m_clock, Rng(), Timers(), m_energy,
         [this](const core::ScoutDecision& d) {
@@ -171,7 +190,8 @@ void RoutingProtocol::Resume(Ipv4Address dest) {
     for (DeferredPacket& e : GetDeferredQueue()->Release(dest)) {
         if (!m_router) return;
         const core::DataDecision d =
-            m_router->routeOutput(ToNodeAddress(dest), core::ForagerType::Energy);
+            m_router->routeOutput(ToNodeAddress(dest), core::ForagerType::Energy,
+                                  m_piggybackOnTcpAcksOnly && IsTcpAck(e.packet, e.header));
         if (d.action == RouteAction::Unicast && !d.route.empty()) {
             SendData(e.packet, e.header, d.trailer, ToIpv4Address(d.route.front()), e.ucb);
         } else if (d.action == RouteAction::Queue) {
@@ -215,7 +235,8 @@ bool RoutingProtocol::RouteInput(Ptr<const Packet> p, const Ipv4Header& header,
         Ipv4Header own = header;
         own.SetTtl(header.GetTtl() + 1);
         const core::DataDecision d =
-            m_router->routeOutput(ToNodeAddress(dst), core::ForagerType::Energy);
+            m_router->routeOutput(ToNodeAddress(dst), core::ForagerType::Energy,
+                                  m_piggybackOnTcpAcksOnly && IsTcpAck(p, header));
         if (d.action == RouteAction::Unicast && !d.route.empty()) {
             SendData(p, own, d.trailer, ToIpv4Address(d.route.front()), ucb);
         } else if (d.action == RouteAction::Queue) {
