@@ -13,7 +13,7 @@ DOCKERFILE ?= Dockerfile
 BUILD_ARGS ?=
 # swarm-core's core/ at the release swarm-core.lock names (its tag), for the include check.
 SWARM_CORE_SRC ?= $(HOME)/.cache/swarm-routing/swarm-core
-SWARM_CORE_REF ?= v2.1.0
+SWARM_CORE_REF ?= v2.1.1
 # The ns-3 module swarm-core: swarm-routing/swarm-adapter-ns3 at the tag ns3.yml's
 # `dependencies:` pins (read from it, so the two never drift; the canary's @main is skipped).
 SWARM_ADAPTER_REF ?= $(shell sed -nE 's#^[[:space:]]*swarm-core=swarm-routing/swarm-adapter-ns3@(v[^[:space:]]+)[[:space:]]*$$#\1#p' .github/workflows/ns3.yml | head -1)
