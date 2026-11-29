@@ -72,14 +72,14 @@ TypeId RoutingProtocol::GetTypeId() {
             .AddConstructor<RoutingProtocol>()
             .AddAttribute("FullArrayRejectsNew",
                           "A full forager array rejects the incoming forager and keeps the "
-                          "stored ones, as PG 460 Listing 13.16 (#294). Off: the oldest goes.",
+                          "stored ones, as PG 460 Listing 13.16 (#294). On by default; off drops the oldest.",
                           BooleanValue(core::Config{}.fullArrayRejectsNew),
                           MakeBooleanAccessor(&RoutingProtocol::m_fullArrayRejectsNew),
                           MakeBooleanChecker())
             .AddAttribute("PiggybackOnTcpAcksOnly",
                           "A foreign forager rides home only on a TCP acknowledgement; under "
-                          "UDP it waits for a swarm, as PG 460 §13.7.1 (#293). Off: on every "
-                          "data packet toward its owner.",
+                          "UDP it waits for a swarm, as PG 460 §13.7.1 (#293). On by default; off: on "
+                          "every data packet toward its owner.",
                           BooleanValue(core::Config{}.piggybackOnTcpAcksOnly),
                           MakeBooleanAccessor(&RoutingProtocol::m_piggybackOnTcpAcksOnly),
                           MakeBooleanChecker())

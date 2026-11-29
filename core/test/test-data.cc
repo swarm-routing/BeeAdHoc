@@ -178,7 +178,9 @@ void TestForwardChain(Checker& c) {
 }
 
 void TestForeignHome(Checker& c) {
-    Network net(3, farScouts(), 12);  // every level 7
+    Config config = farScouts();
+    config.piggybackOnTcpAcksOnly = false;  // the switch off: on any data packet
+    Network net(3, config, 12);  // every level 7
     discover(net, 3);
     const auto d = net.at(0).routeOutput(2, ForagerType::Energy);
     c.check(net.carry(d.trailer, ForagerType::Energy).has_value(), "0 -> 2 delivered");
@@ -217,8 +219,8 @@ void TestForeignHome(Checker& c) {
 void TestPiggybackTcpAcksOnly(Checker& c) {
     // [PG460] §13.7.1 (#293): with the switch on, a foreign forager rides
     // home only on a TCP acknowledgement; under UDP it stays in the store
-    // for the swarm (Listing 13.30). Off by default.
-    c.check(!Config{}.piggybackOnTcpAcksOnly, "the switch is off by default");
+    // for the swarm (Listing 13.30). On by default.
+    c.check(Config{}.piggybackOnTcpAcksOnly, "the switch is on by default (#293)");
     Config config = farScouts();
     config.piggybackOnTcpAcksOnly = true;
     Network net(3, config, 12);
