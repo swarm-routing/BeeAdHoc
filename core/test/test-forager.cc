@@ -10,6 +10,8 @@
 #include <array>
 #include <cmath>
 #include <set>
+#include <utility>
+#include <vector>
 
 namespace beeadhoc::core::test {
 
@@ -91,6 +93,47 @@ void TestForagerArrays(Checker& c) {
         firstHops.insert(f->route[0]);
     c.check(firstHops == std::set<NodeAddress>{2, 3, 4}, "a full array drops its oldest");
     c.check(store.size(7, ForagerType::Energy) == 0, "non-dancing foragers are used once");
+}
+
+void TestForagerForEach(Checker& c) {
+    // #303: a const enumeration visits footprint().entries foragers, in
+    // (destination, type, array) order, the same on two runs of one seed.
+    struct Visit {
+        NodeAddress dest;
+        ForagerType type;
+        NodeAddress firstHop;
+        int dances;
+        bool own;
+        bool operator==(const Visit&) const = default;
+    };
+    auto run = [](std::uint64_t seed) {
+        const Config config;
+        ForagerStore store(config);
+        SeededRng rng(seed);
+        for (int i = 0; i < 12; ++i) {
+            const auto dest = static_cast<NodeAddress>(9 - (i % 4));  // out of address order
+            const auto type = static_cast<ForagerType>(i % kForagerTypes);
+            store.put(dest, type, forager(i, i % 3, 0.0, i % 2 == 0), 0.0, rng);
+        }
+        (void)store.take(8, ForagerType::Energy, 0.1, rng);  // draws, so the seed matters
+        std::vector<Visit> seen;
+        const ForagerStore& view = store;
+        view.forEach([&](NodeAddress dest, ForagerType type, const Forager& f) {
+            seen.push_back({dest, type, f.route.front(), f.dances, f.own});
+        });
+        return std::make_pair(seen, store.footprint().entries);
+    };
+    const auto [first, entries] = run(5);
+    const auto [second, entriesAgain] = run(5);
+    c.check(first.size() == entries && entries > 0, "visits footprint().entries foragers");
+    c.check(first == second && entries == entriesAgain, "the same order on two runs");
+    bool ordered = true;
+    for (std::size_t i = 1; i < first.size(); ++i) {
+        const auto& a = first[i - 1];
+        const auto& b = first[i];
+        if (a.dest > b.dest || (a.dest == b.dest && a.type > b.type)) ordered = false;
+    }
+    c.check(ordered, "destinations in address order, then types 0..2");
 }
 
 void TestForagerArraysRejectNew(Checker& c) {
