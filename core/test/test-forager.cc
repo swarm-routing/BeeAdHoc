@@ -216,6 +216,7 @@ void TestForagerChoice(Checker& c) {
         // whole, and nothing is taken past it.
         Config small = config;
         small.foragerArraySize = 4;
+        small.fullArrayRejectsNew = false;  // the order below is drop-the-oldest's
         ForagerStore store(small);
         SeededRng put(6);
         for (int i = 0; i < 6; ++i)
