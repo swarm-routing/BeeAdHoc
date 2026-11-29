@@ -180,7 +180,7 @@ void TestForwardChain(Checker& c) {
 void TestForeignHome(Checker& c) {
     Config config = farScouts();
     config.piggybackOnTcpAcksOnly = false;  // the switch off: on any data packet
-    Network net(3, config, 12);  // every level 7
+    Network net(3, config, 12);             // every level 7
     discover(net, 3);
     const auto d = net.at(0).routeOutput(2, ForagerType::Energy);
     c.check(net.carry(d.trailer, ForagerType::Energy).has_value(), "0 -> 2 delivered");
