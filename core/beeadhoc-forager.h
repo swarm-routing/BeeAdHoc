@@ -101,6 +101,19 @@ public:
     /// The own (`own` true) or foreign foragers of the type for `dest`.
     std::size_t count(NodeAddress dest, ForagerType type, bool own) const;
 
+    /// Visits every forager held, as visit(NodeAddress dest, ForagerType
+    /// type, const Forager& f): destinations in address order, then types
+    /// 0..kForagerTypes-1, then each array's order (oldest first). A const
+    /// reader for inspection (#303): it allocates nothing, changes nothing
+    /// (no MAXAGE use, no observer event) and visits footprint().entries
+    /// foragers. `visit` must not modify the store.
+    template <class F> void forEach(F&& visit) const {
+        for (const auto& [dest, entry] : entries_)
+            for (std::size_t t = 0; t < kForagerTypes; ++t)
+                for (const Forager& f : entry.arrays[t])
+                    visit(dest, static_cast<ForagerType>(t), f);
+    }
+
     /// The routing-state footprint reported as onStateSize: `entries` is the
     /// foragers held; `bytes` counts, per forager, its info, dances, creation
     /// time and flag (17) plus 4 per hop, and per destination its address and

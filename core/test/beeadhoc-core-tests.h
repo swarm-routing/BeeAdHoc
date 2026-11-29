@@ -20,6 +20,7 @@ void TestBatteryLevel(Checker& c);
 void TestRating(Checker& c);
 void TestForagerArrays(Checker& c);
 void TestForagerArraysRejectNew(Checker& c);
+void TestForagerForEach(Checker& c);
 void TestForagerChoice(Checker& c);
 void TestForagerCollection(Checker& c);
 void TestDiscovery(Checker& c);
