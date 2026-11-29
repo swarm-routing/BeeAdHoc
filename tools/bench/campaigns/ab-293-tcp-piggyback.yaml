@@ -1,0 +1,31 @@
+# The A/B for #293 (pre-registered there): PG 460 §13.7.1's piggybacking
+# rule, `PiggybackOnTcpAcksOnly`, off (the default: a foreign forager rides
+# home on every data packet toward its owner) against on (only on a TCP
+# acknowledgement; under UDP it waits for a swarm, Listing 13.30). Both arms
+# run one commit, 0365ce7 (#297's merge commit), so the switch is the only
+# difference. The cells are smoke.yaml's two families, 20 paired seeds each
+# (org rule 6); see smoke.yaml for the procedure. Both families run CBR over
+# UDP, so the switch-on arm piggybacks nothing: the A/B measures the swarm path
+# alone against piggybacking. `verdicts` prints switch-on minus switch-off per cell. The
+# default stays the maintainer's after the verdicts.
+generation: ab-293-0365ce7
+ref: main
+repo: swarm-routing/BeeAdHoc
+workflow: benchmark-cell.yml
+program: routing-compare
+cap: 4
+control: switch-off
+rolling_image: true
+image: ghcr.io/swarm-routing/ns3-dev:latest-optimized
+source_sha: 0365ce72840d72da5e6d7cdc2ad82cd9e7692593
+
+arms:
+  switch-off: ""
+  switch-on: "--ns3::beeadhoc::RoutingProtocol::PiggybackOnTcpAcksOnly=true"
+
+cells:
+  grid-rwp: {workflow: benchmark-cell.yml, inputs: {harness: routing-compare, args: "--scenario=paper --nNodes=50 --time=300 --areaX=1500 --areaY=300 --speed=20 --pause=30 --range=300 --propagation=range --mobility=rwp --transport=udp --diag --firstRun=1 --runs=20 --protocols=beeadhoc"}}
+  static-mesh: {workflow: benchmark-cell.yml, inputs: {harness: routing-compare, args: "--scenario=paper --nNodes=50 --time=300 --areaX=1500 --areaY=300 --speed=20 --pause=300 --range=300 --propagation=range --mobility=rwp --transport=udp --diag --firstRun=1 --runs=20 --protocols=beeadhoc"}}
+
+jobs:
+  - {arms: [switch-off, switch-on], cells: "*"}
