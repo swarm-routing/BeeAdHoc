@@ -1,0 +1,32 @@
+# The change-test smoke for #296 and #297, the two default-off fidelity
+# switches from the 2026-11-28 paper review (#294: a full forager array
+# rejects the new forager, PG 460 Listing 13.16; #293: foreign foragers ride
+# home on TCP acknowledgements only, PG 460 §13.7.1). A copy of smoke.yaml
+# (see it for the procedure and the cells), with its own generation and the
+# pins of both PRs together. Base: be9d014 (#295, main before #296); head:
+# 0365ce7 (#297's merge commit, both switches in, both off). Expected: no
+# difference in any row, since with both switches off the default path is
+# the base's.
+generation: smoke-293-294-0365ce7
+ref: main
+repo: swarm-routing/BeeAdHoc
+workflow: benchmark-cell.yml
+program: routing-compare
+cap: 4
+control: base
+rolling_image: true
+image: ghcr.io/swarm-routing/ns3-dev:latest-optimized
+pins:
+  base: {source_sha: be9d0140f033fab2fe3f5be2bebb1f3df5f581c7}
+  head: {source_sha: 0365ce72840d72da5e6d7cdc2ad82cd9e7692593}
+
+arms:
+  base: ""
+  head: ""
+
+cells:
+  grid-rwp: {workflow: benchmark-cell.yml, inputs: {harness: routing-compare, args: "--scenario=paper --nNodes=50 --time=300 --areaX=1500 --areaY=300 --speed=20 --pause=30 --range=300 --propagation=range --mobility=rwp --transport=udp --diag --firstRun=1 --runs=20 --protocols=beeadhoc"}}
+  static-mesh: {workflow: benchmark-cell.yml, inputs: {harness: routing-compare, args: "--scenario=paper --nNodes=50 --time=300 --areaX=1500 --areaY=300 --speed=20 --pause=300 --range=300 --propagation=range --mobility=rwp --transport=udp --diag --firstRun=1 --runs=20 --protocols=beeadhoc"}}
+
+jobs:
+  - {arms: [base, head], cells: "*"}
