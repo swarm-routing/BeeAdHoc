@@ -121,8 +121,10 @@ native-install recipe here: the module needs swarm-core's ns-3 module
 
 ### ns-3.49 (the `ns3-dev:latest-debug` image)
 
-- **Required tools**: Docker, Git, `make`. The image carries the compiler,
-  CMake, Python and ns-3 itself.
+- **Required tools**: Docker, Git, `make`, and a vcpkg checkout exported as
+  `VCPKG_ROOT` (`make test` runs `core-test` on the host first). The image
+  carries the compiler, CMake, Python and ns-3 for the module build;
+  `core-test` also needs CMake and a C++23 compiler on the host.
 - **Optional tools**: the `latest-sanitized` image (ASan and UBSan, CI's
   second leg): pass `NS3_IMAGE=ghcr.io/swarm-routing/ns3-dev:latest-sanitized`
   to `make`.
@@ -134,7 +136,7 @@ native-install recipe here: the module needs swarm-core's ns-3 module
 git clone --depth 1 https://github.com/swarm-routing/BeeAdHoc.git
 cd BeeAdHoc
 make core-test VCPKG_ROOT="$VCPKG_ROOT"   # core/ alone
-make test                                 # the module in the ns3-dev image: ns3-build-contrib --test
+make test VCPKG_ROOT="$VCPKG_ROOT"        # core-test, then the module in the ns3-dev image: ns3-build-contrib --test
 ```
 
   `make test` runs, in the container,
