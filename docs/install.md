@@ -10,7 +10,7 @@ ns-3 module builds inside the org's `ns3-dev` container image, as CI does.
 | Part | Platform | Compiler, C++ standard | CMake | Simulator |
 |------|----------|------------------------|-------|-----------|
 | `core/` | Linux x64 (Ubuntu 24.04, as CI) | GCC 13 (tried for this guide) / Clang 18 (CI's clang-tidy), C++23 | 3.28 (tried; the package asks 3.20) | none |
-| ns-3 module `beeadhoc` | Linux x64, in the `ns3-dev` image | the image's compiler, C++23 | the image's | the ns-3 release CI's `latest` leg builds on (below) |
+| ns-3 module `beeadhoc` | Linux x64, in the `ns3-dev` image | the image's compiler, C++23 | the image's | ns-3.49 (CI's `latest` leg, below) |
 
 ## Linux through vcpkg (manifest mode)
 
@@ -112,13 +112,14 @@ make core-test VCPKG_ROOT="$VCPKG_ROOT"
 The module builds in the org's `ns3-dev` image, as CI does
 (`.github/workflows/ns3.yml`, the `ci` job: `ns-latest debug` and
 `ns-latest sanitized`). CI builds on the ns-3 release the image's `latest`
-tag names, which tracks the newest ns-3 release the org supports; an older
+tag names, which tracks the newest ns-3 release the org supports (ns-3.49:
+the image's `org.opencontainers.image.version` label); an older
 release runs only on demand, through a manual `workflow_dispatch` of
 `ns3.yml` with `ns3-versions` (a JSON list such as `["3.48"]`). There is no
 native-install recipe here: the module needs swarm-core's ns-3 module
 (`swarm-routing/swarm-adapter-ns3`), which the container build supplies.
 
-### ns-3 latest (the `ns3-dev:latest-debug` image)
+### ns-3.49 (the `ns3-dev:latest-debug` image)
 
 - **Required tools**: Docker, Git, `make`. The image carries the compiler,
   CMake, Python and ns-3 itself.
