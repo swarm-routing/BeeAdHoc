@@ -34,6 +34,8 @@ the rules and how to build and verify; the org conventions are in
 
 ## Try it
 
+Install guide (the vcpkg port `beeadhoc-core`, the ns-3 module, troubleshooting): [docs/install.md](docs/install.md).
+
 `core/` alone, with no ns-3 tree (CMake and a C++23 compiler, the standard of the ns-3 release the org supports, and a
 vcpkg checkout: swarm-core's `core/` comes from its vcpkg port, at the release
 `swarm-core.lock` names):
