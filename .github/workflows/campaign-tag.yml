@@ -1,0 +1,89 @@
+# Copyright (c) 2026 Daniel Joppi (https://github.com/swarm-routing)
+# SPDX-License-Identifier: GPL-2.0-only
+name: Campaign tag
+
+# Creates the tag `campaign/<generation>` that a frozen campaign runs at
+# (`freeze: true` in a plan under tools/bench/campaigns/; ns3-campaign's
+# change_plan.py). Agent sessions cannot write tags (their GitHub proxy
+# answers 403), so the tag is created here with the workflow's own token
+# (maintainer decision 2026-12-02 on #251, option (c):
+# https://github.com/swarm-routing/BeeAdHoc/issues/251#issuecomment-7341962165).
+#
+# Dispatch it with the plan's `generation` and `ref` (a branch or a commit on
+# main) before `ns3-campaign dispatch`. That dispatch then finds the tag at
+# the commit `ref` names and adopts it. The workflow:
+#   - resolves `ref` to a commit and refuses one that is not on main
+#     (a plan's `ref` is `main`, so the tag lands on main's head at dispatch;
+#     GitHub may refuse this token a tag on an older commit whose workflow
+#     files differ from main's, and the step then fails rather than tagging);
+#   - creates `campaign/<generation>` at that commit;
+#   - succeeds with no change when the tag is already there at that commit,
+#     and refuses when it is at another one (a frozen campaign is never moved;
+#     start a new generation).
+on:
+  workflow_dispatch:
+    inputs:
+      generation:
+        description: "The plan's generation ([A-Za-z0-9][A-Za-z0-9._-]*); the tag is campaign/<generation>"
+        required: true
+      ref:
+        description: "The plan's ref: a branch or a commit on main"
+        default: main
+
+permissions: {}
+
+concurrency:
+  group: campaign-tag-${{ inputs.generation }}
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: campaign-tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write  # create the tag
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        timeout-minutes: 2  # its download and start take seconds (swarm-routing/.github#164)
+        with:
+          egress-policy: audit
+      - name: Create campaign/<generation> at ref
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          GENERATION: ${{ inputs.generation }}
+          REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$GENERATION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+            echo "::error::generation '$GENERATION' cannot name a tag"
+            exit 1
+          fi
+          # REF as one URL path segment: a branch may hold '#', '?' or '%'.
+          ref_enc=$(jq -rn --arg r "$REF" '$r | @uri | gsub("%2F"; "/")')
+          sha=$(gh api "repos/$REPO/commits/$ref_enc" --jq .sha)
+          # On main: main is the commit itself or ahead of it.
+          status=$(gh api "repos/$REPO/compare/$sha...main" --jq .status)
+          if [[ "$status" != identical && "$status" != ahead ]]; then
+            echo "::error::$REF ($sha) is not on main (compare: $status)"
+            exit 1
+          fi
+          tag="campaign/$GENERATION"
+          if obj=$(gh api "repos/$REPO/git/ref/tags/$tag" --jq '.object.type + " " + .object.sha' 2>/dev/null); then
+            read -r type have <<<"$obj"
+            if [[ "$type" == tag ]]; then  # an annotated tag: the commit it targets
+              have=$(gh api "repos/$REPO/git/tags/$have" --jq .object.sha)
+            fi
+            if [[ "$have" != "$sha" ]]; then
+              echo "::error::$tag exists at $have, not at $REF ($sha): start a new generation"
+              exit 1
+            fi
+            echo "$tag is already at $sha"
+          else
+            gh api -X POST "repos/$REPO/git/refs" -f "ref=refs/tags/$tag" -f "sha=$sha" --silent
+            echo "created $tag at $sha"
+          fi
+          echo "$tag = $sha ($REF)" >> "$GITHUB_STEP_SUMMARY"
