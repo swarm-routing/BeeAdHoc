@@ -47,7 +47,8 @@ enum class ScoutMode : std::uint8_t {
 };
 
 struct Scout {
-    /// Bump on any change to a field or its units (golden rule 3).
+    /// Bump on any change to a field or its units (golden rule 3). Frozen from
+    /// v1.0.0 (docs/wire-format.md): a bump is a major release.
     static constexpr std::uint8_t kWireVersion = 1;
     /// Fixed bytes before the route's addresses.
     static constexpr std::size_t kFixedWireSize = 1 + 1 + 4 + 4 + 4 + 1 + 4 + 2;
