@@ -12,7 +12,10 @@ name: Campaign tag
 # Dispatch it with the plan's `generation` and `ref` (a branch or a commit on
 # main) before `ns3-campaign dispatch`. That dispatch then finds the tag at
 # the commit `ref` names and adopts it. The workflow:
-#   - resolves `ref` to a commit and refuses one that is not on main;
+#   - resolves `ref` to a commit and refuses one that is not on main
+#     (a plan's `ref` is `main`, so the tag lands on main's head at dispatch;
+#     GitHub may refuse this token a tag on an older commit whose workflow
+#     files differ from main's, and the step then fails rather than tagging);
 #   - creates `campaign/<generation>` at that commit;
 #   - succeeds with no change when the tag is already there at that commit,
 #     and refuses when it is at another one (a frozen campaign is never moved;
@@ -59,7 +62,9 @@ jobs:
             echo "::error::generation '$GENERATION' cannot name a tag"
             exit 1
           fi
-          sha=$(gh api "repos/$REPO/commits/$REF" --jq .sha)
+          # REF as one URL path segment: a branch may hold '#', '?' or '%'.
+          ref_enc=$(jq -rn --arg r "$REF" '$r | @uri | gsub("%2F"; "/")')
+          sha=$(gh api "repos/$REPO/commits/$ref_enc" --jq .sha)
           # On main: main is the commit itself or ahead of it.
           status=$(gh api "repos/$REPO/compare/$sha...main" --jq .status)
           if [[ "$status" != identical && "$status" != ahead ]]; then
