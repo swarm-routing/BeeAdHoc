@@ -40,9 +40,9 @@ HEADER = """\
 """
 
 ACCESS = re.compile(r"^(public|protected|private)$")
-QUALIFIERS = re.compile(r"\)\s*((const|noexcept|override|final|&&|&)\s*)*(->[^{;]*)?$")
-CTOR_INIT = re.compile(r"\)\s*((const|noexcept)\s*)*:(?!:)")
-RECORD_KIND = re.compile(r"^(?:template\s*<.*>\s*)?(class|struct|union)\s+(\w+)\b[^()]*$", re.S)
+QUALIFIERS = {"const", "noexcept", "override", "final", "&"}
+CTOR_INIT = re.compile(r"\) ?:(?!:)")
+RECORD_KIND = re.compile(r"^(class|struct|union) (\w+)")
 ENUM = re.compile(r"^enum\b")
 NAMESPACE = re.compile(r"^(?:inline\s+)?namespace\b\s*([\w:]*)")
 
@@ -86,6 +86,30 @@ def squash(s: str) -> str:
     s = re.sub(r"([({]) ", r"\1", s)
     s = re.sub(r" ([)},;])", r"\1", s)
     return re.sub(r",(?=\S)", ", ", s)
+
+
+def without_template(head: str) -> str:
+    """`head` without a leading `template <...>` (angle brackets balanced)."""
+    if not head.startswith("template"):
+        return head
+    depth = 0
+    for i, c in enumerate(head):
+        if c == "<":
+            depth += 1
+        elif c == ">":
+            depth -= 1
+            if depth == 0:
+                return head[i + 1 :].lstrip()
+    return head
+
+
+def is_function(head: str) -> bool:
+    """`head` (whitespace squashed) ends a function signature: a ')' then
+    only qualifiers, and at most a trailing return type."""
+    if ")" not in head:
+        return False
+    tail = head[head.rindex(")") + 1 :].split("->", 1)[0]
+    return all(t in QUALIFIERS for t in tail.replace("&", " & ").split())
 
 
 def skip_braces(text: str, i: int) -> int:
@@ -170,13 +194,13 @@ def surface(name: str, text: str) -> list[str]:
                 buf = []
                 i = j + 1
                 continue
-            if m := RECORD_KIND.match(head):
+            if "(" not in head and (m := RECORD_KIND.match(without_template(head))):
                 emit(head + " {")
                 stack.append(["record", m.group(2), m.group(1) != "class"])
                 buf = []
                 i += 1
                 continue
-            if "(" in head and (QUALIFIERS.search(head) or CTOR_INIT.search(head)):
+            if is_function(head) or ("(" in head and CTOR_INIT.search(head)):
                 # A function with an inline body: its signature, not the body.
                 if m := CTOR_INIT.search(head):
                     head = head[: m.start() + 1]
