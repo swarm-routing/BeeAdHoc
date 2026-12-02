@@ -37,7 +37,8 @@
 namespace beeadhoc::core {
 
 struct Swarm {
-    /// Bump on any change to a field or its units (golden rule 3).
+    /// Bump on any change to a field or its units (golden rule 3). Frozen from
+    /// v1.0.0 (docs/wire-format.md): a bump is a major release.
     static constexpr std::uint8_t kWireVersion = 1;
     /// The kind byte after the version (kSwarmKind, named in kKindNames).
     static constexpr std::uint8_t kKind = kSwarmKind;

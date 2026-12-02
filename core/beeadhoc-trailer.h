@@ -38,7 +38,8 @@
 namespace beeadhoc::core {
 
 struct RouteTrailer {
-    /// Bump on any change to a field or its units (golden rule 3).
+    /// Bump on any change to a field or its units (golden rule 3). Frozen from
+    /// v1.0.0 (docs/wire-format.md): a bump is a major release.
     static constexpr std::uint8_t kWireVersion = 1;
     /// Fixed bytes: version, info, the route's count, the piggyback flag.
     static constexpr std::size_t kFixedWireSize = 1 + 4 + 2 + 1;
