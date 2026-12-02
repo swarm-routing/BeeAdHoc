@@ -4,7 +4,8 @@
 the wire. Their layout and their version bytes (all `1`) are stable: a v1.x
 release encodes and decodes exactly these bytes. Any change to a field, its
 width, its order or its units bumps that format's version byte (org golden
-rule 3). That is a breaking change, so it ships only in a new major release.
+rule 3). That is a breaking change, so it ships only in a new major release
+([`api-policy.md`](api-policy.md)).
 
 The layouts are this repository's own. PG 460's kernel module ([PG460]
 §13.5, in [`references.bib`](references.bib)) sends scouts and swarms as UDP datagrams and carries the source route
