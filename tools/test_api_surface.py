@@ -42,6 +42,12 @@ class DigitSeparators(unittest.TestCase):
         got = decls(r"namespace n { char a = '\''; char b = u8'}'; char c = ';'; void h(); }")
         self.assertEqual(got, [r"char a = '\'';", "char b = u8'}';", "char c = ';';", "void h();"])
 
+    def test_an_unterminated_quote_fails_loudly(self) -> None:
+        with self.assertRaises(ValueError):
+            decls("#error don't\nnamespace n { void f(); }")
+        with self.assertRaises(ValueError):
+            decls('namespace n { const char* s = "a;\nvoid f(); }')
+
 
 class Comments(unittest.TestCase):
     def test_block_comment_keeps_a_token_separator(self) -> None:

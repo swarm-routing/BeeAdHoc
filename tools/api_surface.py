@@ -53,7 +53,8 @@ LITERAL_MARK = re.compile("\x00(\\d+)\x00")
 
 def literal_end(text: str, i: int) -> int | None:
     """`text[i]` is a quote: the index after the string or character literal
-    it opens, or None when it is a digit separator (`1'000`, `0xFF'FF`)."""
+    it opens, or None when it is a digit separator (`1'000`, `0xFF'FF`).
+    ValueError when the literal does not close on its line."""
     c = text[i]
     if c == "'":
         j = i
@@ -62,9 +63,14 @@ def literal_end(text: str, i: int) -> int | None:
         if j < i and (text[j].isdigit() or (text[j] == "." and text[j + 1 : j + 2].isdigit())):
             return None
     j = i + 1
-    while j < len(text) and text[j] != c:
+    while j < len(text) and text[j] not in (c, "\n"):
         j += 2 if text[j] == "\\" else 1
-    return min(j + 1, len(text))
+    if j >= len(text) or text[j] != c:
+        # A literal ends on its own line: an unmatched quote (`#error don't`)
+        # would hide what follows, so the check fails instead.
+        line = text.count("\n", 0, i) + 1
+        raise ValueError(f"unterminated {c} literal on line {line}")
+    return j + 1
 
 
 def strip_comments(text: str) -> str:
