@@ -42,6 +42,17 @@ class DigitSeparators(unittest.TestCase):
         got = decls(r"namespace n { char a = '\''; char b = u8'}'; char c = ';'; void h(); }")
         self.assertEqual(got, [r"char a = '\'';", "char b = u8'}';", "char c = ';';", "void h();"])
 
+    def test_raw_strings_span_lines_and_hold_quotes(self) -> None:
+        got = decls(
+            'namespace n { inline const char* f() { return R"(a\nb)"; }\n'
+            'const char* r = u8R"x(a)" \' b\\)x"; void g(); }'
+        )
+        self.assertEqual(
+            got, ["inline const char* f();", 'const char* r = u8R"x(a)" \' b\\)x";', "void g();"]
+        )
+        with self.assertRaises(ValueError):
+            decls('namespace n { const char* r = R"(a)"; void g(); R"x(b)"; }')
+
     def test_an_unterminated_quote_fails_loudly(self) -> None:
         with self.assertRaises(ValueError):
             decls("#error don't\nnamespace n { void f(); }")

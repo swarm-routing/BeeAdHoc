@@ -48,6 +48,7 @@ RECORD_KIND = re.compile(r"^(class|struct|union) (\w+)")
 ENUM = re.compile(r"^enum\b")
 NAMESPACE = re.compile(r"^(?:inline\s+)?namespace\b\s*([\w:]*)")
 PP_NUMBER_CHAR = re.compile(r"[\w.']")
+RAW_PREFIX = re.compile(r"(?<!\w)(?:u8|[uUL])?R$")
 LITERAL_MARK = re.compile("\x00(\\d+)\x00")
 
 
@@ -62,6 +63,14 @@ def literal_end(text: str, i: int) -> int | None:
             j -= 1
         if j < i and (text[j].isdigit() or (text[j] == "." and text[j + 1 : j + 2].isdigit())):
             return None
+    elif m := RAW_PREFIX.search(text, 0, i):
+        # A raw string, R"d( ... )d": no escapes, and it may span lines.
+        open_ = text.find("(", i + 1, i + 18)
+        end = text.find(")" + text[i + 1 : open_] + '"', open_) if open_ >= 0 else -1
+        if end < 0:
+            line = text.count("\n", 0, m.start()) + 1
+            raise ValueError(f"unterminated raw string literal on line {line}")
+        return end + open_ - i + 1
     j = i + 1
     while j < len(text) and text[j] not in (c, "\n"):
         j += 2 if text[j] == "\\" else 1
