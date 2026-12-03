@@ -35,5 +35,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: tools/api_surface.py tests
+        run: python3 -I tools/test_api_surface.py
       - name: core/ API against docs/api-surface.txt
         run: python3 -I tools/api_surface.py --check

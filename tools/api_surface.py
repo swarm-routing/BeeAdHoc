@@ -6,10 +6,12 @@
 Reads every public header (core/*.h) and prints one line per declaration a
 consumer can name: the namespace-scope declarations, the public and protected
 members of each class or struct, each enum with its enumerators, and each
-function's signature (its inline body left out). Comments, preprocessor lines
-and private members are not part of the record, so a change to them never
-moves it. The output is sorted by file and kept in declaration order, with
-whitespace collapsed, so it is byte-identical on every machine.
+function's signature (its inline body left out). A protected member's scope
+carries ` (protected)`, so moving a member between public and protected moves
+the record. Comments, preprocessor lines and private members are not part of
+the record, so a change to them never moves it. The output is sorted by file
+and kept in declaration order, with whitespace collapsed outside string and
+character literals, so it is byte-identical on every machine.
 
     python3 tools/api_surface.py            # print the record
     python3 tools/api_surface.py --write    # rewrite docs/api-surface.txt
@@ -45,26 +47,43 @@ CTOR_INIT = re.compile(r"\) ?:(?!:)")
 RECORD_KIND = re.compile(r"^(class|struct|union) (\w+)")
 ENUM = re.compile(r"^enum\b")
 NAMESPACE = re.compile(r"^(?:inline\s+)?namespace\b\s*([\w:]*)")
+PP_NUMBER_CHAR = re.compile(r"[\w.']")
+LITERAL_MARK = re.compile("\x00(\\d+)\x00")
+
+
+def literal_end(text: str, i: int) -> int | None:
+    """`text[i]` is a quote: the index after the string or character literal
+    it opens, or None when it is a digit separator (`1'000`, `0xFF'FF`)."""
+    c = text[i]
+    if c == "'":
+        j = i
+        while j > 0 and PP_NUMBER_CHAR.match(text[j - 1]):
+            j -= 1
+        if j < i and (text[j].isdigit() or (text[j] == "." and text[j + 1 : j + 2].isdigit())):
+            return None
+    j = i + 1
+    while j < len(text) and text[j] != c:
+        j += 2 if text[j] == "\\" else 1
+    return min(j + 1, len(text))
 
 
 def strip_comments(text: str) -> str:
-    """Drops // and /* */ comments, keeping string and character literals."""
+    """Drops // and /* */ comments, keeping string and character literals;
+    a block comment leaves a space, so the tokens around it stay apart."""
     out = []
     i, n = 0, len(text)
     while i < n:
         c = text[i]
-        if c in "\"'":
-            j = i + 1
-            while j < n and text[j] != c:
-                j += 2 if text[j] == "\\" else 1
-            out.append(text[i : j + 1])
-            i = j + 1
+        if c in "\"'" and (end := literal_end(text, i)) is not None:
+            out.append(text[i:end])
+            i = end
         elif text.startswith("//", i):
             j = text.find("\n", i)
             i = n if j < 0 else j
         elif text.startswith("/*", i):
             j = text.find("*/", i + 2)
             i = n if j < 0 else j + 2
+            out.append(" ")
         else:
             out.append(c)
             i += 1
@@ -82,10 +101,23 @@ def strip_preprocessor(text: str) -> str:
 
 
 def squash(s: str) -> str:
-    s = re.sub(r"\s+", " ", s).strip()
+    """`s` with whitespace collapsed and spacing around punctuation made
+    canonical, outside string and character literals (kept byte for byte)."""
+    literals: list[str] = []
+    out, i = [], 0
+    while i < len(s):
+        if s[i] in "\"'" and (end := literal_end(s, i)) is not None:
+            out.append(f"\x00{len(literals)}\x00")
+            literals.append(s[i:end])
+            i = end
+        else:
+            out.append(s[i])
+            i += 1
+    s = re.sub(r"\s+", " ", "".join(out)).strip()
     s = re.sub(r"([({]) ", r"\1", s)
     s = re.sub(r" ([)},;])", r"\1", s)
-    return re.sub(r",(?=\S)", ", ", s)
+    s = re.sub(r",(?=\S)", ", ", s)
+    return LITERAL_MARK.sub(lambda m: literals[int(m.group(1))], s)
 
 
 def without_template(head: str) -> str:
@@ -117,12 +149,10 @@ def skip_braces(text: str, i: int) -> int:
     depth = 0
     while i < len(text):
         c = text[i]
-        if c in "\"'":
-            j = i + 1
-            while j < len(text) and text[j] != c:
-                j += 2 if text[j] == "\\" else 1
-            i = j
-        elif c == "{":
+        if c in "\"'" and (end := literal_end(text, i)) is not None:
+            i = end
+            continue
+        if c == "{":
             depth += 1
         elif c == "}":
             depth -= 1
@@ -136,16 +166,18 @@ def surface(name: str, text: str) -> list[str]:
     """One line per public declaration of one header."""
     text = strip_preprocessor(strip_comments(text))
     out: list[str] = []
-    # Each scope: (kind, name, visible). kind is namespace, record or enum.
-    stack: list[list] = [["namespace", "", True]]
+    # Each scope: (kind, name, access). kind is namespace or record; access is
+    # public, protected or private (a private namespace: anonymous or detail).
+    stack: list[list] = [["namespace", "", "public"]]
     buf: list[str] = []
     i = 0
 
     def scope() -> str:
-        return "::".join(s[1] for s in stack if s[1]) or "::"
+        name = "::".join(s[1] for s in stack if s[1]) or "::"
+        return name + (" (protected)" if any(s[2] == "protected" for s in stack) else "")
 
     def visible() -> bool:
-        return all(s[2] for s in stack)
+        return all(s[2] != "private" for s in stack)
 
     def emit(decl: str) -> None:
         decl = squash(decl)
@@ -154,12 +186,9 @@ def surface(name: str, text: str) -> list[str]:
 
     while i < len(text):
         c = text[i]
-        if c in "\"'":
-            j = i + 1
-            while j < len(text) and text[j] != c:
-                j += 2 if text[j] == "\\" else 1
-            buf.append(text[i : j + 1])
-            i = j + 1
+        if c in "\"'" and (end := literal_end(text, i)) is not None:
+            buf.append(text[i:end])
+            i = end
             continue
         if (
             c == ":"
@@ -169,7 +198,7 @@ def surface(name: str, text: str) -> list[str]:
         ):
             word = "".join(buf).strip()
             if ACCESS.match(word):
-                stack[-1][2] = word != "private"
+                stack[-1][2] = word
                 buf = []
                 i += 1
                 continue
@@ -182,7 +211,8 @@ def surface(name: str, text: str) -> list[str]:
             head = squash("".join(buf))
             if m := NAMESPACE.match(head):
                 ns = m.group(1)
-                stack.append(["namespace", ns, bool(ns) and ns.split("::")[-1] != "detail"])
+                hidden = not ns or ns.split("::")[-1] == "detail"
+                stack.append(["namespace", ns, "private" if hidden else "public"])
                 buf = []
                 i += 1
                 continue
@@ -196,7 +226,13 @@ def surface(name: str, text: str) -> list[str]:
                 continue
             if "(" not in head and (m := RECORD_KIND.match(without_template(head))):
                 emit(head + " {")
-                stack.append(["record", m.group(2), m.group(1) != "class"])
+                stack.append(
+                    [
+                        "record",
+                        m.group(2),
+                        "private" if m.group(1) == "class" else "public",
+                    ]
+                )
                 buf = []
                 i += 1
                 continue
@@ -253,7 +289,10 @@ def main() -> int:
             return 0
         sys.stdout.writelines(
             difflib.unified_diff(
-                was.splitlines(keepends=True), now.splitlines(keepends=True), str(rel), "core/*.h"
+                was.splitlines(keepends=True),
+                now.splitlines(keepends=True),
+                str(rel),
+                "core/*.h",
             )
         )
         print(
