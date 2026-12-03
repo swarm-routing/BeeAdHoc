@@ -67,7 +67,8 @@ swarm-core:  # swarm-core at SWARM_CORE_REF (swarm-core.lock's tag), for the inc
 headers: org-tools swarm-core ## licence headers (org rule 1)
 	"$(ORG_DIR)/tools/checks/check-headers.sh" --dual core/ --dual tools/ --core core/ --core-dep "$(SWARM_CORE_SRC)/core" .
 
-api-surface: ## the core/ API against its record, docs/api-surface.txt (#86)
+api-surface: ## the core/ API against its record, docs/api-surface.txt (#86), and the tool's tests
+	python3 -I tools/test_api_surface.py
 	python3 -I tools/api_surface.py --check
 
 check: lint test headers api-surface org-sync-check ## everything CI gates on
