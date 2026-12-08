@@ -1,15 +1,22 @@
-# The v1.0.0 BeeAdHoc anchor
+# The `bee-anchor-w05c` run: a record, not an anchor verdict
 
-**Status: complete (2026-12-08). The anchor PASSES, 4 of 4 speed ranges.**
-At every speed range of [W05]'s own scenario, BeeAdHoc's NRL is below AODV's
-and below DSDV's: the paired 95 % CI of the difference, n = 20, lies wholly
-below zero in all eight comparisons. The pre-registered rule needs both
-comparisons at 3 of the 4 speed ranges. This is the anchor
-[#251](https://github.com/swarm-routing/BeeAdHoc/issues/251) asks for, the
-anchor gate of the three comparator gates (org rule 6) for v1.0.0 (#86).
+**Status: run 2026-12-07/08. It ran as saturating TCP (NST-002), not the
+registered workload, so it is not an anchor verdict.** The plan registered 25
+flows of `--cbrBps=5120` (128 kbit/s offered) over TCP. Under
+`--transport=tcp`, routing-bench at `3d279b8` installs an unbounded `BulkSend`
+per flow and does not apply `--cbrBps`, so the cells ran 25 saturating TCP
+(Cubic) flows ([NST-002](https://github.com/swarm-routing/sim-tools/issues/485),
+[#251](https://github.com/swarm-routing/BeeAdHoc/issues/251#issuecomment-7502377401)).
+In that regime `pdr` counts retransmitted segments in its denominator, `thrput`
+is FlowMonitor IP bytes (retransmissions included), and `nrl`'s
+per-delivered-packet denominator grows with the saturating traffic. The
+registered rule was applied to the lines `ns3-campaign verdicts` printed, and
+they are kept below as printed, but by the coordinator's decision under
+swarm-routing/.github#1197 they are **not** the verdict of the `bee-anchor-w05c`
+registration. #251 stays open; a new registration under a new id
+(`bee-anchor-w05d`) is drafted there as an amendment, never an edit of this one.
 `bee-anchor-2`'s MISS ([`v0.2.0-anchor.md`](v0.2.0-anchor.md)) stays on the
-record. It tested [PG460] §7.2.5's scenario, a different one, and this run
-does not change it.
+record; it tested [PG460] §7.2.5's scenario, a different one.
 
 [← Fidelity sheet](../fidelity.md#anchor-history) · [Roadmap](../roadmap.md)
 
@@ -30,7 +37,9 @@ history (`bee-anchor-w05`, #316, and `bee-anchor-w05b`, #329, were never run).
 - **Cell.** `routing-compare --scenario=paper` with 50 nodes, 2400 × 800 m
   and 1000 s. Mobility is random waypoint at U[1, S] m/s, S ∈ {5, 10, 15, 20},
   with a 60 s pause. Traffic is 25 flows of 10 packets/s of 64 bytes
-  (`--cbrBps=5120`), over TCP. The radio is two-ray with a 250 m range.
+  (`--cbrBps=5120`), over TCP, as registered. **As run:** 25 saturating
+  TCP (Cubic) `BulkSend` flows, `--cbrBps` not applied (NST-002, above). The
+  radio is two-ray with a 250 m range.
   `aodv,dsdv,beeadhoc` run in one invocation per seed. Each cell uses
   RngRun 1–20, split into five jobs of four.
 - **Commits.**
@@ -94,9 +103,12 @@ $ grep -ho 'commit=[0-9a-f]*' results/cells/bee-anchor-w05c/*.txt | sort -u
 commit=470d6c9fca41898c8696db213badd7634eb00f2e
 ```
 
-### The rule applied
+### The registered rule applied to these lines (not a verdict)
 
-This table reads the d_NRL intervals above against the pre-registered rule.
+This table reads the d_NRL intervals above against the pre-registered rule,
+as it was applied before NST-002 was known. The cells did not carry the
+registered workload, so the outcome is not this registration's verdict, and
+NRL here has the saturated-TCP denominator described at the top.
 
 | Speed range | NRL vs AODV: CI < 0 | NRL vs DSDV: CI < 0 | Both |
 |---|---|---|---|
@@ -105,7 +117,8 @@ This table reads the d_NRL intervals above against the pre-registered rule.
 | U[1, 15] m/s | yes | yes | **yes** |
 | U[1, 20] m/s | yes | yes | **yes** |
 
-4 of 4 speed ranges pass. The rule needs 3. **PASS.**
+Every comparison's interval lies below zero. Not an anchor verdict: ran as
+saturating TCP (NST-002), not the registered workload.
 
 ### Reported, not gated: each arm, per cell
 
@@ -157,21 +170,22 @@ bee-anchor-w05c campaign bee-w05dsdv           96.50   285.40   501.50  1184.62 
 
 ## Reading
 
-- **The trend holds at every speed range.** BeeAdHoc's NRL is 0.64–0.74
-  below AODV's and 0.35–0.54 below DSDV's (d_NRL above), with every interval
-  wholly below zero.
-- **Secondary (not gated).**
-  - BeeAdHoc delivers 2.6–2.7 pp more than AODV at every speed range. Against
-    DSDV its dPDR is −0.21 to −0.36 pp; the interval lies below zero at
-    U[1, 5] and U[1, 10] m/s and reaches −0.00 and −0.01 pp at its upper
-    end at U[1, 15] and U[1, 20] m/s.
-  - Its tail delay (d_d99) is 189–224 ms above both references at every
-    speed range.
-  - Energy per delivered packet is not reported, as in `bee-anchor-2`: the
-    battery levels read 7 throughout (#106).
+- **No anchor reading.** Under saturating TCP the columns change meaning
+  (NST-002): `pdr` counts retransmitted segments in its denominator and is not
+  a delivery ratio; `thrput` is FlowMonitor IP bytes, retransmissions
+  included, about 10 % above `##GOODPUT##` (application bytes); `nrl`'s
+  per-delivered-packet denominator grows with the saturating traffic, so it
+  favours whichever protocol delivers more segments. The d_NRL, dPDR and
+  d_d99 lines above are therefore not read as the registered trend, nor as
+  delivery or delay at the paper's load.
+- Energy per delivered packet is not reported, as in `bee-anchor-2`: the
+  battery levels read 7 throughout (#106).
 
 ## Threats to validity
 
+- **Workload (decisive).** The cells ran 25 saturating TCP flows, not 25 ×
+  5120 bit/s (NST-002). This alone makes the run unusable as the
+  registration's verdict.
 - **Version.** [W05] evaluates an ns-2 BeeAdHoc, not the kernel module this
   repository follows (fidelity sheet, *Which version*).
 - **Table 2's scenario.** Its counts match [PG439]'s TCP runs on
@@ -184,7 +198,8 @@ bee-anchor-w05c campaign bee-w05dsdv           96.50   285.40   501.50  1184.62 
 
 ## What follows
 
-- #251's anchor criterion is met: [W05]'s scenario has a recorded verdict,
-  PASS. Under org rule 6 that is the anchor gate, beside the fidelity sheet
-  and the per-PR delivery smoke.
-- The rest of #86 stays open: see [the roadmap](../roadmap.md) (v1.0.0).
+- #251's anchor criterion is **not** met by this run. `bee-anchor-w05c`
+  stays on record as run, with the deviation above.
+- A new registration, `bee-anchor-w05d`, is drafted on #251 as an amendment
+  (never an edit of `bee-anchor-w05c`), with a workload the harness enforces.
+- v1.0.0's anchor item stays open: see [the roadmap](../roadmap.md) (v1.0.0).

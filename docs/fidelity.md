@@ -264,12 +264,19 @@ version*), and its DSDV comparison may be thin by the report's own account.
   BeeAdHoc `470d6c9` on swarm-core v2.3.0. It supersedes `bee-anchor-w05`
   (#5, plan #316) and `bee-anchor-w05b` (#329), neither run. Plan file:
   `tools/bench/campaigns/anchor-w05c.yaml`.
-- **Verdict (2026-12-08): PASS, 4 of 4 speed ranges**
-  ([#251](https://github.com/swarm-routing/BeeAdHoc/issues/251#issuecomment-7500564665);
-  [`benchmarks/v1.0.0-anchor.md`](benchmarks/v1.0.0-anchor.md)). BeeAdHoc's
-  NRL is below AODV's (−0.64 to −0.74) and DSDV's (−0.35 to −0.54) at every
-  speed range, every interval wholly below zero. `bee-anchor-2`'s MISS on
-  [PG460] §7.2.5's scenario stands as its own record.
+- **Run (2026-12-07/08): not an anchor verdict.** All 20 jobs ran, but as
+  saturating TCP, not the registered workload: under `--transport=tcp`
+  routing-bench installs an unbounded `BulkSend` per flow and ignores
+  `--cbrBps` ([NST-002](https://github.com/swarm-routing/sim-tools/issues/485);
+  [#251](https://github.com/swarm-routing/BeeAdHoc/issues/251#issuecomment-7502377401)).
+  `pdr`, `thrput` and `nrl` change meaning in that regime, so the d_NRL lines
+  `ns3-campaign verdicts` printed (every interval below zero) are kept as
+  printed but are not this registration's verdict (coordinator decision under
+  swarm-routing/.github#1197). Record:
+  [`benchmarks/bee-anchor-w05c.md`](benchmarks/bee-anchor-w05c.md),
+  `results/cells/bee-anchor-w05c/`. A new registration under a new id
+  (`bee-anchor-w05d`) is drafted on #251 as an amendment. `bee-anchor-2`'s
+  MISS on [PG460] §7.2.5's scenario stands as its own record.
 
 ## Shared plumbing (from the arm)
 
