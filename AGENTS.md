@@ -121,7 +121,13 @@ run here, released versions in swarm-routing/benchmarks (its ADR-0002).
 swarm-routing/.github's `reusable-benchmark-cell.yml` in build mode: each cell
 checks out its `source_sha`, builds `beeadhoc` with swarm-core at
 the commit `swarm-core.lock` names and routing-bench at a pinned ns3-tools commit on the ns3-dev
-image given by digest, and runs `routing-compare`. Campaign plans live in
+image given by digest, and runs `routing-compare`. Every protocol benchmarks on
+one shared pair (maintainer decision 2026-12-08,
+https://github.com/swarm-routing/.github/issues/1197#issuecomment-7517798833):
+the image `ghcr.io/swarm-routing/ns3-dev@sha256:adf4c856ebf6942ebf3006d1cc12e911ef36257f2cfd96492d8a7b44eeb79b6b`
+(ns-3.49 optimized), named in each plan, and routing-bench at
+`5c2e6b93e85863f29c948f7aff0eeae46e32a251` (the NS3-001 AODV guard), named in
+`benchmark-cell.yml`; no rolling image tag. Campaign plans live in
 `tools/bench/campaigns/` and run through `ns3-campaign` (swarm-routing/ns3-tools
 `python/ns3_tool/change_plan.py`; its docstring is the plan format).
 `smoke.yaml` is the change-test smoke: BeeAdHoc at a PR's head against its base,
