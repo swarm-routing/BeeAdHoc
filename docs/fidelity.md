@@ -253,6 +253,23 @@ version*), and its DSDV comparison may be thin by the report's own account.
   §13.7.1), which no UDP cell does (#293). A W05-scenario anchor
   ([#251](https://github.com/swarm-routing/BeeAdHoc/issues/251)) has to
   settle the scenario, the transport and the count before it pre-registers.
+- **Pre-registration (`bee-anchor-w05c`, 2026-12-03).** [W05] §4.2 Table 2's
+  trend in [W05] §4's scenario: 50 nodes, 2400 × 800 m, random waypoint
+  U[1, S] m/s for S ∈ {5, 10, 15, 20}, pause 60 s, 1000 s, 25 flows of
+  10 packets/s of 64 bytes over TCP (per #292), two-ray at 250 m, AODV and
+  DSDV, seeds 1–20 paired. Gate: BeeAdHoc's NRL below AODV's and DSDV's
+  (paired 95 % CI wholly below zero) at ≥ 3 of 4 speed ranges
+  ([#251](https://github.com/swarm-routing/BeeAdHoc/issues/251#issuecomment-7379631857),
+  accepted [2026-12-03](https://github.com/swarm-routing/BeeAdHoc/issues/251#issuecomment-7390832695)).
+  BeeAdHoc `470d6c9` on swarm-core v2.3.0. It supersedes `bee-anchor-w05`
+  (#5, plan #316) and `bee-anchor-w05b` (#329), neither run. Plan file:
+  `tools/bench/campaigns/anchor-w05c.yaml`.
+- **Verdict (2026-12-08): PASS, 4 of 4 speed ranges**
+  ([#251](https://github.com/swarm-routing/BeeAdHoc/issues/251#issuecomment-7500564665);
+  [`benchmarks/v1.0.0-anchor.md`](benchmarks/v1.0.0-anchor.md)). BeeAdHoc's
+  NRL is below AODV's (−0.64 to −0.74) and DSDV's (−0.35 to −0.54) at every
+  speed range, every interval wholly below zero. `bee-anchor-2`'s MISS on
+  [PG460] §7.2.5's scenario stands as its own record.
 
 ## Shared plumbing (from the arm)
 

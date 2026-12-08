@@ -1,0 +1,541 @@
+# bee-anchor-w05c campaign bee-w05c-s10-bee-anchor-w05c: 5 run(s): 47865162439 (beeadhoc/bee-w05c-s10-s1) / 47865247622 (beeadhoc/bee-w05c-s10-s5) / 47865327508 (beeadhoc/bee-w05c-s10-s9) / 47889323194 (beeadhoc/bee-w05c-s10-s13) / 47889400293 (beeadhoc/bee-w05c-s10-s17); ref main; source_sha 470d6c9fca41898c8696db213badd7634eb00f2e
+##CONFIG## scenario=paper nNodes=50 time=1000 runs=4 firstRun=1 areaX=2400 areaY=800 speed=10 pause=60 range=250 propagation=tworay mobility=rwp transport=tcp flows=25 cbrBps=5120 offTime=0 rateManager=constant2 protocols=aodv,dsdv,beeadhoc
+##CONFIG## attr ns3::TcpL4Protocol::SocketType=ns3::TcpCubic
+# diag aodv seed=1 pdr=94.01 firstDeliveryS=16.75 ctrlTx=189710 setupMedS=1.30 setupMaxS=6.76 flowsNoDelivery=13
+##RUN## 1 aodv 94.0 275.8 500.5 1654.88 0.54 7.18 308.5 487.5 0.0438
+##AIR## 1 aodv 1533.466 15476.853 6030.814 46.0823
+##ENERGY## 1 aodv 43293.697 0.123047 2.8745e-05 26.436
+##GOODPUT## 1 aodv 1506.111
+##PERF## paper aodv 1 353.788 353.814 278120002 -
+# diag aodv seed=2 pdr=93.65 firstDeliveryS=5.18 ctrlTx=238014 setupMedS=1.05 setupMaxS=186.99 flowsNoDelivery=3
+##RUN## 2 aodv 93.7 241.1 500.5 1368.32 0.82 8.36 261.5 484.5 0.0662
+##AIR## 2 aodv 1550.058 15414.802 6176.928 46.2836
+##ENERGY## 2 aodv 43286.878 0.148787 3.4781e-05 18.621
+##GOODPUT## 2 aodv 1244.545
+##PERF## paper aodv 2 372.407 372.426 288484825 -
+# diag aodv seed=3 pdr=94.11 firstDeliveryS=3.55 ctrlTx=177288 setupMedS=1.12 setupMaxS=124.79 flowsNoDelivery=5
+##RUN## 3 aodv 94.1 237.5 500.5 1242.19 0.67 7.86 245.5 474.5 0.0545
+##AIR## 3 aodv 1303.695 12513.335 4793.826 37.2217
+##ENERGY## 3 aodv 42863.048 0.162287 3.7968e-05 20.095
+##GOODPUT## 3 aodv 1128.933
+##PERF## paper aodv 3 301.173 301.194 234893559 -
+# diag aodv seed=4 pdr=93.65 firstDeliveryS=2.17 ctrlTx=241921 setupMedS=3.22 setupMaxS=433.06 flowsNoDelivery=4
+##RUN## 4 aodv 93.7 237.9 500.5 1398.99 0.81 8.84 258.5 482.5 0.0660
+##AIR## 4 aodv 1780.591 16375.014 6396.017 49.1032
+##ENERGY## 4 aodv 43484.919 0.146190 3.4209e-05 18.664
+##GOODPUT## 4 aodv 1271.154
+##PERF## paper aodv 4 398.976 399.001 310459448 -
+# diag dsdv seed=1 pdr=97.28 firstDeliveryS=20.24 ctrlTx=164389 setupMedS=2.12 setupMaxS=70.18 flowsNoDelivery=7
+##RUN## 1 dsdv 97.3 321.6 501.5 2082.85 0.37 6.20 328.5 481.5 0.0403
+##AIR## 1 dsdv 1872.546 18369.994 6956.143 54.3974
+##ENERGY## 1 dsdv 43754.185 0.098798 2.3079e-05 27.997
+##GOODPUT## 1 dsdv 1895.868
+##PERF## paper dsdv 1 396.247 396.271 294941485 -
+# diag dsdv seed=2 pdr=96.60 firstDeliveryS=5.58 ctrlTx=165810 setupMedS=2.05 setupMaxS=225.34 flowsNoDelivery=7
+##RUN## 2 dsdv 96.6 290.7 501.5 1356.77 0.57 7.95 316.5 479.5 0.0623
+##AIR## 2 dsdv 1500.679 15600.258 5475.553 45.1530
+##ENERGY## 2 dsdv 43302.230 0.150092 3.5074e-05 16.303
+##GOODPUT## 2 dsdv 1234.603
+##PERF## paper dsdv 2 325.688 325.708 241504160 -
+# diag dsdv seed=3 pdr=96.93 firstDeliveryS=2.55 ctrlTx=166768 setupMedS=1.04 setupMaxS=195.12 flowsNoDelivery=9
+##RUN## 3 dsdv 96.9 296.6 501.5 1201.30 0.65 7.60 315.5 478.5 0.0708
+##AIR## 3 dsdv 1378.459 12956.375 4530.076 37.7298
+##ENERGY## 3 dsdv 42945.021 0.168117 3.9319e-05 20.403
+##GOODPUT## 3 dsdv 1092.227
+##PERF## paper dsdv 3 289.976 289.999 215851698 -
+# diag dsdv seed=4 pdr=96.26 firstDeliveryS=2.17 ctrlTx=166248 setupMedS=5.54 setupMaxS=156.46 flowsNoDelivery=8
+##RUN## 4 dsdv 96.3 275.9 502.5 1153.84 0.68 9.74 303.5 477.5 0.0734
+##AIR## 4 dsdv 1502.474 14884.496 4950.073 42.6741
+##ENERGY## 4 dsdv 43216.227 0.176135 4.1225e-05 15.687
+##GOODPUT## 4 dsdv 1048.290
+##PERF## paper dsdv 4 309.319 309.340 235688504 -
+# diag beeadhoc seed=1 pdr=96.79 firstDeliveryS=17.17 ctrlTx=30475 setupMedS=1.35 setupMaxS=168.94 flowsNoDelivery=3
+##RUN## 1 beeadhoc 96.8 218.5 737.5 1109.65 0.13 18.50 183.5 499.5 0.0176
+##AIR## 1 beeadhoc 1837.758 18499.658 6573.660 53.8222
+##ENERGY## 1 beeadhoc 43681.139 0.185126 4.3949e-05 23.902
+##GOODPUT## 1 beeadhoc 993.912
+##PERF## paper beeadhoc 1 353.703 353.744 266719650 -
+# diag beeadhoc seed=2 pdr=96.15 firstDeliveryS=2.50 ctrlTx=29701 setupMedS=1.55 setupMaxS=105.11 flowsNoDelivery=2
+##RUN## 2 beeadhoc 96.1 227.0 728.5 1028.41 0.14 19.28 219.5 496.5 0.0194
+##AIR## 2 beeadhoc 2005.077 19703.973 7469.756 58.3576
+##ENERGY## 2 beeadhoc 43958.028 0.201013 4.7499e-05 15.203
+##GOODPUT## 2 beeadhoc 925.449
+##PERF## paper beeadhoc 2 386.938 386.960 288592626 -
+# diag beeadhoc seed=3 pdr=96.75 firstDeliveryS=3.59 ctrlTx=25640 setupMedS=2.64 setupMaxS=101.62 flowsNoDelivery=4
+##RUN## 3 beeadhoc 96.7 232.8 713.5 1406.59 0.09 16.98 220.5 500.5 0.0126
+##AIR## 3 beeadhoc 2376.484 20958.905 8319.400 63.3096
+##ENERGY## 3 beeadhoc 44214.196 0.147835 3.5021e-05 19.727
+##GOODPUT## 3 beeadhoc 1262.506
+##PERF## paper beeadhoc 3 445.205 445.232 330295776 -
+# diag beeadhoc seed=4 pdr=95.74 firstDeliveryS=2.21 ctrlTx=32629 setupMedS=1.87 setupMaxS=95.11 flowsNoDelivery=2
+##RUN## 4 beeadhoc 95.7 219.6 748.5 973.79 0.16 22.44 196.5 504.5 0.0224
+##AIR## 4 beeadhoc 2152.305 19748.818 7386.723 58.5757
+##ENERGY## 4 beeadhoc 44005.073 0.212524 5.0289e-05 17.154
+##GOODPUT## 4 beeadhoc 875.036
+##PERF## paper beeadhoc 4 393.934 393.959 298874885 -
+##MATCH## 1 aodv 351848 235953 500.5 341.5
+##MATCH## 1 dsdv 442867 235953 501.5 330.5
+##MATCH## 1 beeadhoc 235953 235953 737.5 737.5
+##MATCH## 2 aodv 290932 218683 500.5 343.5
+##MATCH## 2 dsdv 288505 218683 501.5 371.5
+##MATCH## 2 beeadhoc 218683 218683 728.5 728.5
+##MATCH## 3 aodv 264118 255447 500.5 476.5
+##MATCH## 3 dsdv 255447 255447 501.5 501.5
+##MATCH## 3 beeadhoc 299077 255447 713.5 427.5
+##MATCH## 4 aodv 297454 207059 500.5 331.5
+##MATCH## 4 dsdv 245359 207059 502.5 407.5
+##MATCH## 4 beeadhoc 207059 207059 748.5 748.5
+AntHocNet protocol comparison (mean of 4 run(s))
+  nodes=50 time=1000.0s area=2400.0x800.0m maxSpeed=10.0m/s pause=60.0s flows=25
+
+protocol        PDR%  delay(ms)  delay99(ms) thrput(kbps)     NRL  jitter(ms)  dOff50(ms)  dOff90(ms)    nrlBytes   energy(J)       J/pkt        hops        jain   jitterEq51
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+aodv            93.9      248.1        500.5      1416.09    0.71        8.06       268.5       482.2       0.058     43232.1      0.1451        1.15      0.1774         0.00
+dsdv            96.8      296.2        501.8      1448.69    0.57        7.87       316.0       479.2       0.062     43304.4      0.1483        1.20      0.2105         0.00
+beeadhoc        96.4      224.5        732.0      1129.61    0.13       19.30       205.0       500.2       0.018     43964.6      0.1866        1.94      0.2511         0.00
+# paths aodv divUsed=1.456 divMax=9.8 entropyBits=0.146 windowS=10.0 hopsMean=1.15 hopsMax=9.8
+# paths dsdv divUsed=1.099 divMax=3.0 entropyBits=0.056 windowS=10.0 hopsMean=1.20 hopsMax=8.0
+# paths beeadhoc divUsed=0.000 divMax=0.0 entropyBits=0.000 windowS=10.0 hopsMean=1.94 hopsMax=9.2
+# energy aodv initJ=5000.0 resMinJ=4041.1 resMeanJ=4135.4 resSdJ=20.954 firstDeathS=-1.0
+# energy dsdv initJ=5000.0 resMinJ=4046.1 resMeanJ=4133.9 resSdJ=20.097 firstDeathS=-1.0
+# energy beeadhoc initJ=5000.0 resMinJ=4058.3 resMeanJ=4120.7 resSdJ=18.996 firstDeathS=-1.0
+# drops aodv pdr=93.86 route=0.25 queue=0.00 mac=0.16 chan=1.95 ttl=0.00 sum=96.21 other=0.00 [route: setup=- reconv=- repair=-]
+# drops dsdv pdr=96.77 route=0.00 queue=0.00 mac=0.19 chan=3.04 ttl=0.00 sum=100.00 other=0.00 [route: setup=- reconv=- repair=-]
+# drops beeadhoc pdr=96.36 route=0.02 queue=0.00 mac=0.00 chan=0.00 ttl=0.00 sum=96.38 other=0.00 [route: setup=- reconv=- repair=-]
+# stddev aodv pdr=0.24 delay=18.6 delay99=0.0 nrl=0.133 nrl_bytes=0.011
+# stddev dsdv pdr=0.44 delay=19.0 delay99=0.5 nrl=0.139 nrl_bytes=0.015
+# stddev beeadhoc pdr=0.51 delay=6.7 delay99=14.8 nrl=0.030 nrl_bytes=0.004
+##ARGS## routing-compare --scenario=paper --runs=4 --nNodes=50 --time=1000 --areaX=2400 --areaY=800 --flows=25 --cbrBps=5120 --speedMin=1 --pause=60 --propagation=tworay --range=250 --diag --mobility=rwp --transport=tcp --protocols=aodv,dsdv,beeadhoc --firstRun=1 --speed=10
+##PROV## commit=470d6c9fca41898c8696db213badd7634eb00f2e ref=campaign/bee-anchor-w05c run_id=47865162439 attempt=1 image=ghcr.io/swarm-routing/ns3-dev@sha256:5585a93c5cea1980592539e2d26a4e111e0ff4b0cc63b3dfd6ea5de459d80d3f profile=release harness=routing-compare base=ghcr.io/swarm-routing/ns3-dev:3.48-optimized-fb7596b@sha256:5585a93c5cea1980592539e2d26a4e111e0ff4b0cc63b3dfd6ea5de459d80d3f base_tag=ghcr.io/swarm-routing/ns3-dev:3.48-optimized-fb7596b build_profile=optimized modules=swarm-core@8181a491cff4dbde8b0fdd7b11278fc022b0a172,routing-bench@3d279b83392a00288050574cee4288f30205658b,beeadhoc@470d6c9fca41898c8696db213badd7634eb00f2e key=5fe2713bef8fccb445a05bd70e8d0be4ec1add9354cc1bdc54cad7b7aa8f0913
+##CONFIG## scenario=paper nNodes=50 time=1000 runs=4 firstRun=5 areaX=2400 areaY=800 speed=10 pause=60 range=250 propagation=tworay mobility=rwp transport=tcp flows=25 cbrBps=5120 offTime=0 rateManager=constant2 protocols=aodv,dsdv,beeadhoc
+##CONFIG## attr ns3::TcpL4Protocol::SocketType=ns3::TcpCubic
+# diag aodv seed=5 pdr=93.83 firstDeliveryS=8.80 ctrlTx=218030 setupMedS=1.72 setupMaxS=68.40 flowsNoDelivery=2
+##RUN## 5 aodv 93.8 251.1 501.5 1121.98 0.91 8.32 277.5 485.5 0.0740
+##AIR## 5 aodv 1408.875 12921.134 4782.646 38.2253
+##ENERGY## 5 aodv 42950.839 0.180043 4.2153e-05 16.639
+##GOODPUT## 5 aodv 1018.928
+##PERF## paper aodv 5 331.902 331.937 254971787 -
+# diag aodv seed=6 pdr=93.33 firstDeliveryS=10.66 ctrlTx=229603 setupMedS=3.14 setupMaxS=201.60 flowsNoDelivery=9
+##RUN## 6 aodv 93.3 246.7 500.5 1271.92 0.85 7.82 263.5 488.5 0.0692
+##AIR## 6 aodv 1490.363 13864.786 5760.258 42.2308
+##ENERGY## 6 aodv 43091.578 0.159343 3.7248e-05 19.863
+##GOODPUT## 6 aodv 1156.876
+##PERF## paper aodv 6 358.604 358.633 274803714 -
+# diag aodv seed=7 pdr=93.76 firstDeliveryS=22.62 ctrlTx=230342 setupMedS=9.23 setupMaxS=150.07 flowsNoDelivery=5
+##RUN## 7 aodv 93.8 260.5 500.5 1822.95 0.59 7.89 301.5 487.5 0.0484
+##AIR## 7 aodv 1851.036 18111.676 7459.455 54.8443
+##ENERGY## 7 aodv 43716.845 0.112795 2.6376e-05 21.224
+##GOODPUT## 7 aodv 1657.437
+##PERF## paper aodv 7 433.241 433.276 325191916 -
+# diag aodv seed=8 pdr=93.52 firstDeliveryS=15.51 ctrlTx=212448 setupMedS=1.03 setupMaxS=100.11 flowsNoDelivery=4
+##RUN## 8 aodv 93.5 257.2 500.5 867.54 1.15 8.62 289.5 485.5 0.0935
+##AIR## 8 aodv 1097.653 10943.929 4264.631 32.6124
+##ENERGY## 8 aodv 42614.662 0.231010 5.4055e-05 13.118
+##GOODPUT## 8 aodv 788.363
+##PERF## paper aodv 8 278.811 278.836 214455180 -
+# diag dsdv seed=5 pdr=96.59 firstDeliveryS=5.02 ctrlTx=163639 setupMedS=0.18 setupMaxS=124.39 flowsNoDelivery=4
+##RUN## 5 dsdv 96.6 290.3 502.5 1150.52 0.67 7.73 316.5 482.5 0.0728
+##AIR## 5 dsdv 1380.164 12647.821 4231.128 36.5182
+##ENERGY## 5 dsdv 42910.682 0.175401 4.0991e-05 18.393
+##GOODPUT## 5 dsdv 1046.827
+##PERF## paper dsdv 5 287.030 287.055 213594777 -
+# diag dsdv seed=6 pdr=97.08 firstDeliveryS=10.42 ctrlTx=164248 setupMedS=2.03 setupMaxS=105.78 flowsNoDelivery=6
+##RUN## 6 dsdv 97.1 306.5 501.5 1570.53 0.49 6.77 319.5 478.5 0.0535
+##AIR## 6 dsdv 1535.006 15594.421 5273.306 44.8055
+##ENERGY## 6 dsdv 43313.296 0.129706 3.0310e-05 25.342
+##GOODPUT## 6 dsdv 1429.016
+##PERF## paper dsdv 6 341.306 341.334 249065978 -
+# diag dsdv seed=7 pdr=97.12 firstDeliveryS=21.47 ctrlTx=159392 setupMedS=13.87 setupMaxS=253.67 flowsNoDelivery=5
+##RUN## 7 dsdv 97.1 303.4 501.5 1615.95 0.46 7.01 320.5 480.5 0.0504
+##AIR## 7 dsdv 1557.443 15055.227 5563.542 44.3524
+##ENERGY## 7 dsdv 43255.573 0.125886 2.9409e-05 23.534
+##GOODPUT## 7 dsdv 1470.841
+##PERF## paper dsdv 7 336.132 336.164 244056981 -
+# diag dsdv seed=8 pdr=96.46 firstDeliveryS=16.29 ctrlTx=166548 setupMedS=2.05 setupMaxS=391.85 flowsNoDelivery=6
+##RUN## 8 dsdv 96.5 277.8 502.5 1140.45 0.69 8.63 304.5 478.5 0.0745
+##AIR## 8 dsdv 1359.168 14109.442 4721.903 40.3810
+##ENERGY## 8 dsdv 43071.580 0.177615 4.1596e-05 16.998
+##GOODPUT## 8 dsdv 1035.462
+##PERF## paper dsdv 8 302.294 302.321 219217740 -
+# diag beeadhoc seed=5 pdr=96.90 firstDeliveryS=6.02 ctrlTx=30752 setupMedS=1.09 setupMaxS=95.80 flowsNoDelivery=2
+##RUN## 5 beeadhoc 96.9 240.7 566.5 1450.14 0.10 15.13 283.5 476.5 0.0139
+##AIR## 5 beeadhoc 2327.241 19270.031 7120.243 57.4350
+##ENERGY## 5 beeadhoc 44008.887 0.142726 3.3630e-05 19.780
+##GOODPUT## 5 beeadhoc 1308.612
+##PERF## paper beeadhoc 5 413.255 413.292 305237140 -
+# diag beeadhoc seed=6 pdr=95.98 firstDeliveryS=10.00 ctrlTx=34916 setupMedS=3.12 setupMaxS=312.17 flowsNoDelivery=1
+##RUN## 6 beeadhoc 96.0 208.4 708.5 1064.72 0.15 23.15 161.5 505.5 0.0216
+##AIR## 6 beeadhoc 2175.341 18845.458 7799.490 57.6406
+##ENERGY## 6 beeadhoc 43864.926 0.193753 4.6090e-05 16.971
+##GOODPUT## 6 beeadhoc 951.731
+##PERF## paper beeadhoc 6 398.593 398.620 296999941 -
+# diag beeadhoc seed=7 pdr=96.93 firstDeliveryS=21.49 ctrlTx=24729 setupMedS=1.33 setupMaxS=104.87 flowsNoDelivery=7
+##RUN## 7 beeadhoc 96.9 204.5 681.5 1404.30 0.08 17.15 159.5 485.5 0.0122
+##AIR## 7 beeadhoc 2297.095 20436.703 8180.316 61.8282
+##ENERGY## 7 beeadhoc 43750.343 0.146529 3.4698e-05 26.911
+##GOODPUT## 7 beeadhoc 1260.871
+##PERF## paper beeadhoc 7 423.329 423.367 310813172 -
+# diag beeadhoc seed=8 pdr=96.19 firstDeliveryS=15.79 ctrlTx=29527 setupMedS=2.22 setupMaxS=98.93 flowsNoDelivery=1
+##RUN## 8 beeadhoc 96.2 172.7 616.5 905.26 0.15 21.60 124.5 462.5 0.0208
+##AIR## 8 beeadhoc 1809.013 17861.084 6560.265 52.4607
+##ENERGY## 8 beeadhoc 43586.705 0.226427 5.3702e-05 16.920
+##GOODPUT## 8 beeadhoc 811.638
+##PERF## paper beeadhoc 8 347.592 347.617 259753306 -
+##MATCH## 5 aodv 238559 238559 501.5 501.5
+##MATCH## 5 dsdv 244643 238559 502.5 497.5
+##MATCH## 5 beeadhoc 308345 238559 566.5 355.5
+##MATCH## 6 aodv 270433 226396 500.5 376.5
+##MATCH## 6 dsdv 333935 226396 501.5 350.5
+##MATCH## 6 beeadhoc 226396 226396 708.5 708.5
+##MATCH## 7 aodv 387579 298579 500.5 357.5
+##MATCH## 7 dsdv 343609 298579 501.5 441.5
+##MATCH## 7 beeadhoc 298579 298579 681.5 681.5
+##MATCH## 8 aodv 184471 184471 500.5 500.5
+##MATCH## 8 dsdv 242499 184471 502.5 367.5
+##MATCH## 8 beeadhoc 192498 184471 616.5 480.5
+AntHocNet protocol comparison (mean of 4 run(s))
+  nodes=50 time=1000.0s area=2400.0x800.0m maxSpeed=10.0m/s pause=60.0s flows=25
+
+protocol        PDR%  delay(ms)  delay99(ms) thrput(kbps)     NRL  jitter(ms)  dOff50(ms)  dOff90(ms)    nrlBytes   energy(J)       J/pkt        hops        jain   jitterEq51
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+aodv            93.6      253.9        500.8      1271.10    0.88        8.16       283.0       486.8       0.071     43093.5      0.1708        1.19      0.1911         0.00
+dsdv            96.8      294.5        502.0      1369.36    0.58        7.54       315.2       480.0       0.063     43137.8      0.1522        1.16      0.1795         0.00
+beeadhoc        96.5      206.6        643.2      1206.11    0.12       19.26       182.2       482.5       0.017     43802.7      0.1774        1.87      0.2928         0.00
+# paths aodv divUsed=1.500 divMax=9.5 entropyBits=0.179 windowS=10.0 hopsMean=1.19 hopsMax=24.8
+# paths dsdv divUsed=1.099 divMax=3.2 entropyBits=0.048 windowS=10.0 hopsMean=1.16 hopsMax=8.0
+# paths beeadhoc divUsed=0.000 divMax=0.0 entropyBits=0.000 windowS=10.0 hopsMean=1.87 hopsMax=9.2
+# energy aodv initJ=5000.0 resMinJ=4058.2 resMeanJ=4138.1 resSdJ=17.711 firstDeathS=-1.0
+# energy dsdv initJ=5000.0 resMinJ=4039.4 resMeanJ=4137.2 resSdJ=21.067 firstDeathS=-1.0
+# energy beeadhoc initJ=5000.0 resMinJ=4060.8 resMeanJ=4123.9 resSdJ=20.145 firstDeathS=-1.0
+# drops aodv pdr=93.61 route=0.33 queue=0.00 mac=0.20 chan=2.02 ttl=0.00 sum=96.16 other=0.00 [route: setup=- reconv=- repair=-]
+# drops dsdv pdr=96.81 route=0.00 queue=0.00 mac=0.18 chan=3.01 ttl=0.00 sum=100.00 other=0.00 [route: setup=- reconv=- repair=-]
+# drops beeadhoc pdr=96.50 route=0.02 queue=0.00 mac=0.00 chan=0.00 ttl=0.00 sum=96.52 other=0.00 [route: setup=- reconv=- repair=-]
+# stddev aodv pdr=0.23 delay=6.2 delay99=0.5 nrl=0.229 nrl_bytes=0.019
+# stddev dsdv pdr=0.34 delay=13.1 delay99=0.6 nrl=0.116 nrl_bytes=0.013
+# stddev beeadhoc pdr=0.49 delay=27.8 delay99=64.1 nrl=0.037 nrl_bytes=0.005
+##ARGS## routing-compare --scenario=paper --runs=4 --nNodes=50 --time=1000 --areaX=2400 --areaY=800 --flows=25 --cbrBps=5120 --speedMin=1 --pause=60 --propagation=tworay --range=250 --diag --mobility=rwp --transport=tcp --protocols=aodv,dsdv,beeadhoc --firstRun=5 --speed=10
+##PROV## commit=470d6c9fca41898c8696db213badd7634eb00f2e ref=campaign/bee-anchor-w05c run_id=47865247622 attempt=1 image=ghcr.io/swarm-routing/ns3-dev@sha256:5585a93c5cea1980592539e2d26a4e111e0ff4b0cc63b3dfd6ea5de459d80d3f profile=release harness=routing-compare base=ghcr.io/swarm-routing/ns3-dev:3.48-optimized-fb7596b@sha256:5585a93c5cea1980592539e2d26a4e111e0ff4b0cc63b3dfd6ea5de459d80d3f base_tag=ghcr.io/swarm-routing/ns3-dev:3.48-optimized-fb7596b build_profile=optimized modules=swarm-core@8181a491cff4dbde8b0fdd7b11278fc022b0a172,routing-bench@3d279b83392a00288050574cee4288f30205658b,beeadhoc@470d6c9fca41898c8696db213badd7634eb00f2e key=3a3a535c57caffc6434ba4a4ea504d1966aa2cb2910bacf53c6662afc72fd9bc
+##CONFIG## scenario=paper nNodes=50 time=1000 runs=4 firstRun=9 areaX=2400 areaY=800 speed=10 pause=60 range=250 propagation=tworay mobility=rwp transport=tcp flows=25 cbrBps=5120 offTime=0 rateManager=constant2 protocols=aodv,dsdv,beeadhoc
+##CONFIG## attr ns3::TcpL4Protocol::SocketType=ns3::TcpCubic
+# diag aodv seed=9 pdr=94.11 firstDeliveryS=0.27 ctrlTx=191175 setupMedS=3.14 setupMaxS=93.07 flowsNoDelivery=7
+##RUN## 9 aodv 94.1 242.2 500.5 1448.62 0.62 7.85 258.5 480.5 0.0502
+##AIR## 9 aodv 1562.508 15663.421 5468.680 45.3892
+##ENERGY## 9 aodv 43316.956 0.140633 3.2904e-05 19.208
+##GOODPUT## 9 aodv 1316.446
+##PERF## paper aodv 9 431.095 431.143 279720183 -
+# diag aodv seed=10 pdr=93.68 firstDeliveryS=2.32 ctrlTx=259148 setupMedS=0.81 setupMaxS=179.48 flowsNoDelivery=4
+##RUN## 10 aodv 93.7 229.4 500.5 1218.26 1.00 9.42 243.5 476.5 0.0815
+##AIR## 10 aodv 1499.392 14385.293 5650.344 43.0701
+##ENERGY## 10 aodv 43156.196 0.166600 3.8994e-05 21.191
+##GOODPUT## 10 aodv 1106.748
+##PERF## paper aodv 10 437.380 437.426 283100043 -
+# diag aodv seed=11 pdr=93.62 firstDeliveryS=12.49 ctrlTx=225394 setupMedS=3.03 setupMaxS=165.20 flowsNoDelivery=4
+##RUN## 11 aodv 93.6 246.8 500.5 1636.02 0.65 7.72 261.5 485.5 0.0525
+##AIR## 11 aodv 1700.548 17261.535 6401.254 50.7267
+##ENERGY## 11 aodv 43562.978 0.125239 2.9275e-05 19.141
+##GOODPUT## 11 aodv 1488.069
+##PERF## paper aodv 11 485.943 485.988 306566229 -
+# diag aodv seed=12 pdr=93.77 firstDeliveryS=9.11 ctrlTx=196656 setupMedS=3.27 setupMaxS=275.18 flowsNoDelivery=4
+##RUN## 12 aodv 93.8 254.4 500.5 1545.46 0.60 8.04 277.5 486.5 0.0486
+##AIR## 12 aodv 1593.087 15029.068 5807.745 44.8598
+##ENERGY## 12 aodv 43261.498 0.131658 3.0803e-05 20.346
+##GOODPUT## 12 aodv 1404.452
+##PERF## paper aodv 12 437.375 437.421 277732653 -
+# diag dsdv seed=9 pdr=96.36 firstDeliveryS=1.74 ctrlTx=166156 setupMedS=4.04 setupMaxS=330.11 flowsNoDelivery=2
+##RUN## 9 dsdv 96.4 273.2 502.5 1301.29 0.60 8.71 302.5 480.5 0.0651
+##AIR## 9 dsdv 1531.298 15768.863 5184.189 44.9687
+##ENERGY## 9 dsdv 43332.720 0.156606 3.6640e-05 20.218
+##GOODPUT## 9 dsdv 1182.663
+##PERF## paper dsdv 9 386.315 386.358 244724188 -
+# diag dsdv seed=10 pdr=96.68 firstDeliveryS=1.32 ctrlTx=165534 setupMedS=4.05 setupMaxS=236.65 flowsNoDelivery=4
+##RUN## 10 dsdv 96.7 292.9 501.5 1578.23 0.49 7.69 315.5 476.5 0.0536
+##AIR## 10 dsdv 1648.738 16412.799 5822.729 47.7685
+##ENERGY## 10 dsdv 43448.106 0.129472 3.0295e-05 17.831
+##GOODPUT## 10 dsdv 1434.148
+##PERF## paper dsdv 10 439.877 439.926 263796559 -
+# diag dsdv seed=11 pdr=96.63 firstDeliveryS=3.57 ctrlTx=165531 setupMedS=0.52 setupMaxS=193.26 flowsNoDelivery=5
+##RUN## 11 dsdv 96.6 290.2 501.5 1912.82 0.41 8.09 311.5 476.5 0.0442
+##AIR## 11 dsdv 1884.666 17895.921 6684.012 52.9292
+##ENERGY## 11 dsdv 43701.569 0.107452 2.5093e-05 22.159
+##GOODPUT## 11 dsdv 1741.603
+##PERF## paper dsdv 11 477.933 477.985 291347242 -
+# diag dsdv seed=12 pdr=96.42 firstDeliveryS=10.48 ctrlTx=166711 setupMedS=3.11 setupMaxS=126.98 flowsNoDelivery=8
+##RUN## 12 dsdv 96.4 287.2 501.5 1038.53 0.75 7.95 308.5 480.5 0.0818
+##AIR## 12 dsdv 1235.175 13037.504 4109.004 36.7634
+##ENERGY## 12 dsdv 42909.629 0.194311 4.5429e-05 16.152
+##GOODPUT## 12 dsdv 944.542
+##PERF## paper dsdv 12 336.853 336.889 199763317 -
+# diag beeadhoc seed=9 pdr=95.93 firstDeliveryS=0.83 ctrlTx=25529 setupMedS=1.99 setupMaxS=187.15 flowsNoDelivery=2
+##RUN## 9 beeadhoc 95.9 230.3 759.5 1164.78 0.10 21.36 192.5 535.5 0.0161
+##AIR## 9 beeadhoc 2415.433 21769.343 8239.102 64.8478
+##ENERGY## 9 beeadhoc 44332.673 0.179008 4.2370e-05 15.182
+##GOODPUT## 9 beeadhoc 1046.330
+##PERF## paper beeadhoc 9 536.643 536.747 326842454 -
+# diag beeadhoc seed=10 pdr=96.07 firstDeliveryS=1.32 ctrlTx=35458 setupMedS=3.31 setupMaxS=259.04 flowsNoDelivery=5
+##RUN## 10 beeadhoc 96.1 234.3 753.5 1111.78 0.15 19.84 218.5 499.5 0.0201
+##AIR## 10 beeadhoc 2067.258 19652.023 8205.246 59.8491
+##ENERGY## 10 beeadhoc 43945.585 0.185903 4.4012e-05 15.806
+##GOODPUT## 10 beeadhoc 998.488
+##PERF## paper beeadhoc 10 492.980 493.036 293636823 -
+# diag beeadhoc seed=11 pdr=96.99 firstDeliveryS=4.11 ctrlTx=35492 setupMedS=1.13 setupMaxS=96.01 flowsNoDelivery=3
+##RUN## 11 beeadhoc 97.0 177.6 619.5 1348.29 0.12 20.78 127.5 456.5 0.0172
+##AIR## 11 beeadhoc 2347.484 21532.768 8210.351 64.1812
+##ENERGY## 11 beeadhoc 44181.785 0.154118 3.6636e-05 15.326
+##GOODPUT## 11 beeadhoc 1205.959
+##PERF## paper beeadhoc 11 530.100 530.157 322106989 -
+# diag beeadhoc seed=12 pdr=96.66 firstDeliveryS=8.57 ctrlTx=29313 setupMedS=2.01 setupMaxS=229.07 flowsNoDelivery=3
+##RUN## 12 beeadhoc 96.7 243.9 704.5 1339.05 0.10 16.38 254.5 499.5 0.0151
+##AIR## 12 beeadhoc 2227.846 19217.766 7219.939 57.3311
+##ENERGY## 12 beeadhoc 42892.126 0.150647 3.5581e-05 62.519
+##GOODPUT## 12 beeadhoc 1205.463
+##PERF## paper beeadhoc 12 512.409 513.038 300467353 -
+##MATCH## 9 aodv 308014 247657 500.5 366.5
+##MATCH## 9 dsdv 276699 247657 502.5 440.5
+##MATCH## 9 beeadhoc 247657 247657 759.5 759.5
+##MATCH## 10 aodv 259041 236390 500.5 413.5
+##MATCH## 10 dsdv 335578 236390 501.5 352.5
+##MATCH## 10 beeadhoc 236390 236390 753.5 753.5
+##MATCH## 11 aodv 347839 286675 500.5 373.5
+##MATCH## 11 dsdv 406708 286675 501.5 353.5
+##MATCH## 11 beeadhoc 286675 286675 619.5 619.5
+##MATCH## 12 aodv 328589 220830 500.5 331.5
+##MATCH## 12 dsdv 220830 220830 501.5 501.5
+##MATCH## 12 beeadhoc 284719 220830 704.5 371.5
+AntHocNet protocol comparison (mean of 4 run(s))
+  nodes=50 time=1000.0s area=2400.0x800.0m maxSpeed=10.0m/s pause=60.0s flows=25
+
+protocol        PDR%  delay(ms)  delay99(ms) thrput(kbps)     NRL  jitter(ms)  dOff50(ms)  dOff90(ms)    nrlBytes   energy(J)       J/pkt        hops        jain   jitterEq51
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+aodv            93.8      243.2        500.5      1462.09    0.72        8.26       260.2       482.2       0.058     43324.4      0.1410        1.14      0.2037         0.00
+dsdv            96.5      285.9        501.8      1457.72    0.56        8.11       309.5       478.5       0.061     43348.0      0.1470        1.17      0.2330         0.00
+beeadhoc        96.4      221.5        709.2      1240.98    0.12       19.59       198.2       497.8       0.017     43838.0      0.1674        1.90      0.3352         0.00
+# paths aodv divUsed=1.489 divMax=9.2 entropyBits=0.165 windowS=10.0 hopsMean=1.14 hopsMax=18.8
+# paths dsdv divUsed=1.095 divMax=3.5 entropyBits=0.049 windowS=10.0 hopsMean=1.17 hopsMax=7.2
+# paths beeadhoc divUsed=0.000 divMax=0.0 entropyBits=0.000 windowS=10.0 hopsMean=1.90 hopsMax=9.0
+# energy aodv initJ=5000.0 resMinJ=4052.5 resMeanJ=4133.5 resSdJ=19.972 firstDeathS=-1.0
+# energy dsdv initJ=5000.0 resMinJ=4049.4 resMeanJ=4133.0 resSdJ=19.090 firstDeathS=-1.0
+# energy beeadhoc initJ=5000.0 resMinJ=4061.0 resMeanJ=4123.2 resSdJ=27.208 firstDeathS=-1.0
+# drops aodv pdr=93.80 route=0.31 queue=0.00 mac=0.17 chan=1.93 ttl=0.00 sum=96.20 other=0.00 [route: setup=- reconv=- repair=-]
+# drops dsdv pdr=96.53 route=0.00 queue=0.00 mac=0.23 chan=3.24 ttl=0.00 sum=100.00 other=0.00 [route: setup=- reconv=- repair=-]
+# drops beeadhoc pdr=96.41 route=0.02 queue=0.00 mac=0.00 chan=0.00 ttl=0.00 sum=96.43 other=0.00 [route: setup=- reconv=- repair=-]
+# stddev aodv pdr=0.22 delay=10.5 delay99=0.0 nrl=0.190 nrl_bytes=0.016
+# stddev dsdv pdr=0.16 delay=8.7 delay99=0.5 nrl=0.150 nrl_bytes=0.016
+# stddev beeadhoc pdr=0.50 delay=29.8 delay99=64.7 nrl=0.022 nrl_bytes=0.002
+##ARGS## routing-compare --scenario=paper --runs=4 --nNodes=50 --time=1000 --areaX=2400 --areaY=800 --flows=25 --cbrBps=5120 --speedMin=1 --pause=60 --propagation=tworay --range=250 --diag --mobility=rwp --transport=tcp --protocols=aodv,dsdv,beeadhoc --firstRun=9 --speed=10
+##PROV## commit=470d6c9fca41898c8696db213badd7634eb00f2e ref=campaign/bee-anchor-w05c run_id=47865327508 attempt=1 image=ghcr.io/swarm-routing/ns3-dev@sha256:5585a93c5cea1980592539e2d26a4e111e0ff4b0cc63b3dfd6ea5de459d80d3f profile=release harness=routing-compare base=ghcr.io/swarm-routing/ns3-dev:3.48-optimized-fb7596b@sha256:5585a93c5cea1980592539e2d26a4e111e0ff4b0cc63b3dfd6ea5de459d80d3f base_tag=ghcr.io/swarm-routing/ns3-dev:3.48-optimized-fb7596b build_profile=optimized modules=swarm-core@8181a491cff4dbde8b0fdd7b11278fc022b0a172,routing-bench@3d279b83392a00288050574cee4288f30205658b,beeadhoc@470d6c9fca41898c8696db213badd7634eb00f2e key=098ab3d8dc1b2679fe49a2e544b0f0ebc4411083d501919fa3ba56a2c2928a50
+##CONFIG## scenario=paper nNodes=50 time=1000 runs=4 firstRun=13 areaX=2400 areaY=800 speed=10 pause=60 range=250 propagation=tworay mobility=rwp transport=tcp flows=25 cbrBps=5120 offTime=0 rateManager=constant2 protocols=aodv,dsdv,beeadhoc
+##CONFIG## attr ns3::TcpL4Protocol::SocketType=ns3::TcpCubic
+# diag aodv seed=13 pdr=93.64 firstDeliveryS=10.08 ctrlTx=273118 setupMedS=1.28 setupMaxS=485.93 flowsNoDelivery=5
+##RUN## 13 aodv 93.6 239.8 500.5 1424.29 0.90 9.22 255.5 483.5 0.0733
+##AIR## 13 aodv 1666.791 16149.502 6793.712 49.2200
+##ENERGY## 13 aodv 43420.823 0.143382 3.3577e-05 16.987
+##GOODPUT## 13 aodv 1293.180
+##PERF## paper aodv 13 331.351 331.385 310409888 -
+# diag aodv seed=14 pdr=93.83 firstDeliveryS=1.60 ctrlTx=258829 setupMedS=3.31 setupMaxS=189.96 flowsNoDelivery=4
+##RUN## 14 aodv 93.8 235.3 501.5 1282.29 0.95 9.63 245.5 481.5 0.0774
+##AIR## 14 aodv 1714.384 15334.741 6432.225 46.9627
+##ENERGY## 14 aodv 43340.303 0.158965 3.7227e-05 16.757
+##GOODPUT## 14 aodv 1164.232
+##PERF## paper aodv 14 319.604 319.633 303591903 -
+# diag aodv seed=15 pdr=93.26 firstDeliveryS=4.35 ctrlTx=213987 setupMedS=0.69 setupMaxS=156.02 flowsNoDelivery=4
+##RUN## 15 aodv 93.3 240.9 500.5 1000.84 1.01 9.52 264.5 490.5 0.0818
+##AIR## 15 aodv 1186.682 11367.153 4730.686 34.5690
+##ENERGY## 15 aodv 42687.450 0.200589 4.6949e-05 16.123
+##GOODPUT## 15 aodv 909.237
+##PERF## paper aodv 15 232.553 232.570 227328389 -
+# diag aodv seed=16 pdr=93.27 firstDeliveryS=13.38 ctrlTx=269787 setupMedS=0.42 setupMaxS=149.30 flowsNoDelivery=2
+##RUN## 16 aodv 93.3 209.6 501.5 889.98 1.43 11.27 205.5 483.5 0.1159
+##AIR## 16 aodv 1335.305 12340.194 5275.169 37.9013
+##ENERGY## 16 aodv 42850.129 0.226424 5.3002e-05 11.329
+##GOODPUT## 16 aodv 808.469
+##PERF## paper aodv 16 274.214 274.241 258525274 -
+# diag dsdv seed=13 pdr=96.60 firstDeliveryS=10.07 ctrlTx=168029 setupMedS=1.04 setupMaxS=132.01 flowsNoDelivery=8
+##RUN## 13 dsdv 96.6 290.4 500.5 1559.46 0.51 8.54 310.5 475.5 0.0548
+##AIR## 13 dsdv 1610.210 15852.876 6043.726 47.0136
+##ENERGY## 13 dsdv 43367.561 0.130791 3.0584e-05 18.468
+##GOODPUT## 13 dsdv 1417.971
+##PERF## paper dsdv 13 293.557 293.589 257210739 -
+# diag dsdv seed=14 pdr=96.91 firstDeliveryS=1.63 ctrlTx=168190 setupMedS=20.85 setupMaxS=143.95 flowsNoDelivery=7
+##RUN## 14 dsdv 96.9 287.7 502.5 1567.00 0.50 7.69 310.5 477.5 0.0546
+##AIR## 14 dsdv 1768.105 15797.036 6064.644 47.2596
+##ENERGY## 14 dsdv 43411.162 0.130290 3.0463e-05 17.624
+##GOODPUT## 14 dsdv 1425.036
+##PERF## paper dsdv 14 289.669 289.699 267730064 -
+# diag dsdv seed=15 pdr=95.94 firstDeliveryS=5.02 ctrlTx=165300 setupMedS=1.09 setupMaxS=299.06 flowsNoDelivery=6
+##RUN## 15 dsdv 95.9 284.9 501.5 1149.15 0.68 9.01 313.5 483.5 0.0736
+##AIR## 15 dsdv 1466.343 14013.832 4956.368 40.8731
+##ENERGY## 15 dsdv 43098.324 0.176371 4.1238e-05 17.013
+##GOODPUT## 15 dsdv 1045.115
+##PERF## paper dsdv 15 236.510 236.528 225259238 -
+# diag dsdv seed=16 pdr=95.71 firstDeliveryS=13.37 ctrlTx=169677 setupMedS=1.07 setupMaxS=121.39 flowsNoDelivery=5
+##RUN## 16 dsdv 95.7 272.4 502.5 1108.52 0.72 10.65 298.5 483.5 0.0777
+##AIR## 16 dsdv 1476.778 14580.761 5508.740 43.1326
+##ENERGY## 16 dsdv 43169.861 0.183151 4.2825e-05 16.395
+##GOODPUT## 16 dsdv 1008.046
+##PERF## paper dsdv 16 248.350 248.372 236074506 -
+# diag beeadhoc seed=13 pdr=96.27 firstDeliveryS=10.09 ctrlTx=34086 setupMedS=1.64 setupMaxS=104.33 flowsNoDelivery=2
+##RUN## 13 beeadhoc 96.3 216.3 730.5 1334.84 0.12 20.79 184.5 497.5 0.0169
+##AIR## 13 beeadhoc 2399.586 21221.063 9160.595 65.5625
+##ENERGY## 13 beeadhoc 44265.414 0.155960 3.6949e-05 14.155
+##GOODPUT## 13 beeadhoc 1198.003
+##PERF## paper beeadhoc 13 372.223 372.275 335931250 -
+# diag beeadhoc seed=14 pdr=96.34 firstDeliveryS=1.61 ctrlTx=33843 setupMedS=5.42 setupMaxS=306.23 flowsNoDelivery=1
+##RUN## 14 beeadhoc 96.3 192.3 679.5 1190.15 0.13 22.74 135.5 493.5 0.0190
+##AIR## 14 beeadhoc 2425.719 19835.521 8871.628 62.2657
+##ENERGY## 14 beeadhoc 44102.127 0.174279 4.1471e-05 12.600
+##GOODPUT## 14 beeadhoc 1063.449
+##PERF## paper beeadhoc 14 347.692 347.725 328609529 -
+# diag beeadhoc seed=15 pdr=96.35 firstDeliveryS=5.62 ctrlTx=27164 setupMedS=1.65 setupMaxS=153.28 flowsNoDelivery=4
+##RUN## 15 beeadhoc 96.4 213.3 741.5 1111.85 0.11 19.01 168.5 503.5 0.0166
+##AIR## 15 beeadhoc 2066.670 18384.113 7645.933 56.1934
+##ENERGY## 15 beeadhoc 43696.943 0.184837 4.3875e-05 17.390
+##GOODPUT## 15 beeadhoc 995.953
+##PERF## paper beeadhoc 15 300.698 300.726 287005457 -
+# diag beeadhoc seed=16 pdr=95.69 firstDeliveryS=13.45 ctrlTx=34229 setupMedS=0.68 setupMaxS=23.71 flowsNoDelivery=1
+##RUN## 16 beeadhoc 95.7 242.5 737.5 1018.69 0.16 23.96 234.5 520.5 0.0219
+##AIR## 16 beeadhoc 2167.415 19300.271 8516.177 59.9677
+##ENERGY## 16 beeadhoc 43953.681 0.202902 4.8150e-05 13.226
+##GOODPUT## 16 beeadhoc 912.852
+##PERF## paper beeadhoc 16 306.976 306.998 301390242 -
+##MATCH## 13 aodv 302834 283825 500.5 445.5
+##MATCH## 13 dsdv 331580 283825 500.5 421.5
+##MATCH## 13 beeadhoc 283825 283825 730.5 730.5
+##MATCH## 14 aodv 272640 253055 501.5 438.5
+##MATCH## 14 dsdv 333190 253055 502.5 364.5
+##MATCH## 14 beeadhoc 253055 253055 679.5 679.5
+##MATCH## 15 aodv 212810 212810 500.5 500.5
+##MATCH## 15 dsdv 244362 212810 501.5 425.5
+##MATCH## 15 beeadhoc 236408 212810 741.5 462.5
+##MATCH## 16 aodv 189247 189247 501.5 501.5
+##MATCH## 16 dsdv 235707 189247 502.5 385.5
+##MATCH## 16 beeadhoc 216625 189247 737.5 452.5
+AntHocNet protocol comparison (mean of 4 run(s))
+  nodes=50 time=1000.0s area=2400.0x800.0m maxSpeed=10.0m/s pause=60.0s flows=25
+
+protocol        PDR%  delay(ms)  delay99(ms) thrput(kbps)     NRL  jitter(ms)  dOff50(ms)  dOff90(ms)    nrlBytes   energy(J)       J/pkt        hops        jain   jitterEq51
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+aodv            93.5      231.4        501.0      1149.35    1.07        9.91       242.8       484.8       0.087     43074.7      0.1823        1.25      0.2571         0.00
+dsdv            96.3      283.8        501.8      1346.04    0.60        8.97       308.2       480.0       0.065     43261.7      0.1552        1.25      0.2473         0.00
+beeadhoc        96.2      216.1        722.2      1163.89    0.13       21.63       180.8       503.8       0.019     44004.5      0.1795        2.00      0.4090         0.00
+# paths aodv divUsed=1.533 divMax=9.5 entropyBits=0.196 windowS=10.0 hopsMean=1.25 hopsMax=16.5
+# paths dsdv divUsed=1.109 divMax=3.5 entropyBits=0.056 windowS=10.0 hopsMean=1.25 hopsMax=7.5
+# paths beeadhoc divUsed=0.000 divMax=0.0 entropyBits=0.000 windowS=10.0 hopsMean=2.00 hopsMax=9.2
+# energy aodv initJ=5000.0 resMinJ=4078.3 resMeanJ=4138.5 resSdJ=15.299 firstDeathS=-1.0
+# energy dsdv initJ=5000.0 resMinJ=4054.9 resMeanJ=4134.8 resSdJ=17.375 firstDeathS=-1.0
+# energy beeadhoc initJ=5000.0 resMinJ=4077.9 resMeanJ=4119.9 resSdJ=14.343 firstDeathS=-1.0
+# drops aodv pdr=93.50 route=0.41 queue=0.00 mac=0.28 chan=2.21 ttl=0.00 sum=96.40 other=0.00 [route: setup=- reconv=- repair=-]
+# drops dsdv pdr=96.29 route=0.00 queue=0.00 mac=0.23 chan=3.48 ttl=0.00 sum=100.00 other=0.00 [route: setup=- reconv=- repair=-]
+# drops beeadhoc pdr=96.16 route=0.02 queue=0.00 mac=0.00 chan=0.00 ttl=0.00 sum=96.18 other=0.00 [route: setup=- reconv=- repair=-]
+# stddev aodv pdr=0.28 delay=14.8 delay99=0.6 nrl=0.240 nrl_bytes=0.019
+# stddev dsdv pdr=0.56 delay=8.0 delay99=1.0 nrl=0.112 nrl_bytes=0.012
+# stddev beeadhoc pdr=0.32 delay=20.6 delay99=28.9 nrl=0.019 nrl_bytes=0.002
+##ARGS## routing-compare --scenario=paper --runs=4 --nNodes=50 --time=1000 --areaX=2400 --areaY=800 --flows=25 --cbrBps=5120 --speedMin=1 --pause=60 --propagation=tworay --range=250 --diag --mobility=rwp --transport=tcp --protocols=aodv,dsdv,beeadhoc --firstRun=13 --speed=10
+##PROV## commit=470d6c9fca41898c8696db213badd7634eb00f2e ref=campaign/bee-anchor-w05c run_id=47889323194 attempt=1 image=ghcr.io/swarm-routing/ns3-dev@sha256:5585a93c5cea1980592539e2d26a4e111e0ff4b0cc63b3dfd6ea5de459d80d3f profile=release harness=routing-compare base=ghcr.io/swarm-routing/ns3-dev:3.48-optimized-fb7596b@sha256:5585a93c5cea1980592539e2d26a4e111e0ff4b0cc63b3dfd6ea5de459d80d3f base_tag=ghcr.io/swarm-routing/ns3-dev:3.48-optimized-fb7596b build_profile=optimized modules=swarm-core@8181a491cff4dbde8b0fdd7b11278fc022b0a172,routing-bench@3d279b83392a00288050574cee4288f30205658b,beeadhoc@470d6c9fca41898c8696db213badd7634eb00f2e key=aec6da68dec859f25a4a5aaaf148440a82fe8115041336ff4d9601163c2f89db
+##CONFIG## scenario=paper nNodes=50 time=1000 runs=4 firstRun=17 areaX=2400 areaY=800 speed=10 pause=60 range=250 propagation=tworay mobility=rwp transport=tcp flows=25 cbrBps=5120 offTime=0 rateManager=constant2 protocols=aodv,dsdv,beeadhoc
+##CONFIG## attr ns3::TcpL4Protocol::SocketType=ns3::TcpCubic
+# diag aodv seed=17 pdr=93.67 firstDeliveryS=6.51 ctrlTx=221765 setupMedS=3.23 setupMaxS=160.21 flowsNoDelivery=4
+##RUN## 17 aodv 93.7 256.9 500.5 1778.52 0.59 7.91 294.5 486.5 0.0476
+##AIR## 17 aodv 1758.012 17517.121 6889.791 52.3298
+##ENERGY## 17 aodv 43612.120 0.115335 2.6952e-05 18.388
+##GOODPUT## 17 aodv 1618.155
+##PERF## paper aodv 17 491.614 491.672 317055074 -
+# diag aodv seed=18 pdr=93.62 firstDeliveryS=7.85 ctrlTx=252887 setupMedS=1.82 setupMaxS=187.44 flowsNoDelivery=4
+##RUN## 18 aodv 93.6 212.5 500.5 972.63 1.22 10.44 213.5 473.5 0.0995
+##AIR## 18 aodv 1291.593 12818.161 5142.420 38.5043
+##ENERGY## 18 aodv 42899.793 0.207433 4.8599e-05 14.154
+##GOODPUT## 18 aodv 882.736
+##PERF## paper aodv 18 383.830 383.869 250772691 -
+# diag aodv seed=19 pdr=93.70 firstDeliveryS=3.66 ctrlTx=245069 setupMedS=3.11 setupMaxS=131.14 flowsNoDelivery=2
+##RUN## 19 aodv 93.7 221.1 500.5 1285.62 0.90 9.00 226.5 477.5 0.0729
+##AIR## 19 aodv 1628.129 14057.036 5828.207 43.0267
+##ENERGY## 19 aodv 43148.844 0.157845 3.6951e-05 15.501
+##GOODPUT## 19 aodv 1167.721
+##PERF## paper aodv 19 437.639 437.685 281945962 -
+# diag aodv seed=20 pdr=92.95 firstDeliveryS=11.62 ctrlTx=242021 setupMedS=1.65 setupMaxS=210.95 flowsNoDelivery=4
+##RUN## 20 aodv 92.9 224.8 500.5 1440.38 0.79 9.65 234.5 488.5 0.0645
+##AIR## 20 aodv 1713.569 16799.679 7017.451 51.0614
+##ENERGY## 20 aodv 43513.641 0.142084 3.3254e-05 14.533
+##GOODPUT## 20 aodv 1308.515
+##PERF## paper aodv 20 478.879 478.925 309876105 -
+# diag dsdv seed=17 pdr=96.57 firstDeliveryS=5.93 ctrlTx=163919 setupMedS=9.06 setupMaxS=289.92 flowsNoDelivery=7
+##RUN## 17 dsdv 96.6 297.3 501.5 1473.42 0.52 8.07 315.5 478.5 0.0569
+##AIR## 17 dsdv 1475.093 14948.322 5479.933 43.8067
+##ENERGY## 17 dsdv 43215.886 0.137941 3.2231e-05 20.195
+##GOODPUT## 17 dsdv 1340.818
+##PERF## paper dsdv 17 376.841 376.877 237229291 -
+# diag dsdv seed=18 pdr=96.03 firstDeliveryS=9.65 ctrlTx=167032 setupMedS=1.20 setupMaxS=228.06 flowsNoDelivery=5
+##RUN## 18 dsdv 96.0 266.3 501.5 1483.68 0.53 9.68 291.5 477.5 0.0574
+##AIR## 18 dsdv 1667.703 15708.804 5784.131 46.3213
+##ENERGY## 18 dsdv 43368.588 0.137472 3.2148e-05 16.726
+##GOODPUT## 18 dsdv 1349.034
+##PERF## paper dsdv 18 407.105 407.148 259081950 -
+# diag dsdv seed=19 pdr=96.50 firstDeliveryS=2.42 ctrlTx=166668 setupMedS=1.47 setupMaxS=272.20 flowsNoDelivery=4
+##RUN## 19 dsdv 96.5 279.9 501.5 1377.99 0.57 7.70 308.5 478.5 0.0617
+##AIR## 19 dsdv 1505.579 14716.055 5082.461 42.6082
+##ENERGY## 19 dsdv 43196.107 0.147420 3.4470e-05 19.224
+##GOODPUT## 19 dsdv 1253.138
+##PERF## paper dsdv 19 375.477 375.520 232117178 -
+# diag dsdv seed=20 pdr=96.07 firstDeliveryS=11.62 ctrlTx=165894 setupMedS=1.15 setupMaxS=126.85 flowsNoDelivery=5
+##RUN## 20 dsdv 96.1 278.6 501.5 1468.82 0.53 9.69 307.5 480.5 0.0576
+##AIR## 20 dsdv 1584.338 15245.862 5813.609 45.2876
+##ENERGY## 20 dsdv 43286.288 0.138599 3.2402e-05 16.576
+##GOODPUT## 20 dsdv 1335.900
+##PERF## paper dsdv 20 409.076 409.131 250248598 -
+# diag beeadhoc seed=17 pdr=96.65 firstDeliveryS=6.19 ctrlTx=26969 setupMedS=3.10 setupMaxS=56.94 flowsNoDelivery=3
+##RUN## 17 beeadhoc 96.6 199.9 621.5 1129.11 0.11 19.63 158.5 476.5 0.0163
+##AIR## 17 beeadhoc 2018.044 19333.260 7439.867 57.5823
+##ENERGY## 17 beeadhoc 42658.175 0.177677 4.2181e-05 32.863
+##GOODPUT## 17 beeadhoc 1011.316
+##PERF## paper beeadhoc 17 447.045 447.139 284310251 -
+# diag beeadhoc seed=18 pdr=96.02 firstDeliveryS=7.22 ctrlTx=30683 setupMedS=1.16 setupMaxS=145.72 flowsNoDelivery=4
+##RUN## 18 beeadhoc 96.0 205.1 680.5 1171.82 0.12 20.86 172.5 491.5 0.0173
+##AIR## 18 beeadhoc 2147.497 19623.118 8238.751 60.0187
+##ENERGY## 18 beeadhoc 43990.714 0.176557 4.1804e-05 14.558
+##GOODPUT## 18 beeadhoc 1052.319
+##PERF## paper beeadhoc 18 468.820 468.874 300124166 -
+# diag beeadhoc seed=19 pdr=95.75 firstDeliveryS=3.45 ctrlTx=34592 setupMedS=3.54 setupMaxS=218.49 flowsNoDelivery=0
+##RUN## 19 beeadhoc 95.7 228.1 713.5 1210.02 0.13 22.98 203.5 521.5 0.0191
+##AIR## 19 beeadhoc 2413.889 21133.079 8784.723 64.6634
+##ENERGY## 19 beeadhoc 44260.726 0.172029 4.0854e-05 15.487
+##GOODPUT## 19 beeadhoc 1083.390
+##PERF## paper beeadhoc 19 518.748 518.810 327219310 -
+# diag beeadhoc seed=20 pdr=95.63 firstDeliveryS=11.65 ctrlTx=31020 setupMedS=1.18 setupMaxS=33.39 flowsNoDelivery=1
+##RUN## 20 beeadhoc 95.6 214.0 777.5 1130.16 0.13 23.77 165.5 527.5 0.0182
+##AIR## 20 beeadhoc 2366.831 20022.217 8932.299 62.6427
+##ENERGY## 20 beeadhoc 44103.014 0.183530 4.3498e-05 14.648
+##GOODPUT## 20 beeadhoc 1013.898
+##PERF## paper beeadhoc 20 512.470 512.529 316171053 -
+##MATCH## 17 aodv 378134 240089 500.5 326.5
+##MATCH## 17 dsdv 313293 240089 501.5 375.5
+##MATCH## 17 beeadhoc 240089 240089 621.5 621.5
+##MATCH## 18 aodv 206813 206813 500.5 500.5
+##MATCH## 18 dsdv 315472 206813 501.5 333.5
+##MATCH## 18 beeadhoc 249159 206813 680.5 376.5
+##MATCH## 19 aodv 273362 257287 500.5 442.5
+##MATCH## 19 dsdv 293014 257287 501.5 429.5
+##MATCH## 19 beeadhoc 257287 257287 713.5 713.5
+##MATCH## 20 aodv 306253 240304 500.5 343.5
+##MATCH## 20 dsdv 312314 240304 501.5 374.5
+##MATCH## 20 beeadhoc 240304 240304 777.5 777.5
+AntHocNet protocol comparison (mean of 4 run(s))
+  nodes=50 time=1000.0s area=2400.0x800.0m maxSpeed=10.0m/s pause=60.0s flows=25
+
+protocol        PDR%  delay(ms)  delay99(ms) thrput(kbps)     NRL  jitter(ms)  dOff50(ms)  dOff90(ms)    nrlBytes   energy(J)       J/pkt        hops        jain   jitterEq51
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+aodv            93.5      228.8        500.5      1369.29    0.87        9.25       242.2       481.5       0.071     43293.6      0.1557        1.19      0.2754         0.00
+dsdv            96.3      280.5        501.5      1450.97    0.54        8.78       305.8       478.8       0.058     43266.7      0.1404        1.15      0.2707         0.00
+beeadhoc        96.0      211.8        698.2      1160.28    0.12       21.81       175.0       504.2       0.018     43753.2      0.1774        1.96      0.3574         0.00
+# paths aodv divUsed=1.515 divMax=9.2 entropyBits=0.175 windowS=10.0 hopsMean=1.19 hopsMax=23.2
+# paths dsdv divUsed=1.103 divMax=3.2 entropyBits=0.052 windowS=10.0 hopsMean=1.15 hopsMax=8.5
+# paths beeadhoc divUsed=0.000 divMax=0.0 entropyBits=0.000 windowS=10.0 hopsMean=1.96 hopsMax=9.5
+# energy aodv initJ=5000.0 resMinJ=4077.9 resMeanJ=4134.1 resSdJ=15.644 firstDeathS=-1.0
+# energy dsdv initJ=5000.0 resMinJ=4069.3 resMeanJ=4134.7 resSdJ=18.180 firstDeathS=-1.0
+# energy beeadhoc initJ=5000.0 resMinJ=4071.6 resMeanJ=4124.9 resSdJ=19.389 firstDeathS=-1.0
+# drops aodv pdr=93.48 route=0.37 queue=0.00 mac=0.24 chan=2.19 ttl=0.00 sum=96.29 other=0.00 [route: setup=- reconv=- repair=-]
+# drops dsdv pdr=96.29 route=0.00 queue=0.00 mac=0.25 chan=3.46 ttl=0.00 sum=100.00 other=0.00 [route: setup=- reconv=- repair=-]
+# drops beeadhoc pdr=96.01 route=0.02 queue=0.00 mac=0.00 chan=0.00 ttl=0.00 sum=96.03 other=0.00 [route: setup=- reconv=- repair=-]
+# stddev aodv pdr=0.36 delay=19.4 delay99=0.0 nrl=0.266 nrl_bytes=0.022
+# stddev dsdv pdr=0.28 delay=12.7 delay99=0.0 nrl=0.021 nrl_bytes=0.002
+# stddev beeadhoc pdr=0.45 delay=12.4 delay99=65.1 nrl=0.009 nrl_bytes=0.001
+##ARGS## routing-compare --scenario=paper --runs=4 --nNodes=50 --time=1000 --areaX=2400 --areaY=800 --flows=25 --cbrBps=5120 --speedMin=1 --pause=60 --propagation=tworay --range=250 --diag --mobility=rwp --transport=tcp --protocols=aodv,dsdv,beeadhoc --firstRun=17 --speed=10
+##PROV## commit=470d6c9fca41898c8696db213badd7634eb00f2e ref=campaign/bee-anchor-w05c run_id=47889400293 attempt=1 image=ghcr.io/swarm-routing/ns3-dev@sha256:5585a93c5cea1980592539e2d26a4e111e0ff4b0cc63b3dfd6ea5de459d80d3f profile=release harness=routing-compare base=ghcr.io/swarm-routing/ns3-dev:3.48-optimized-fb7596b@sha256:5585a93c5cea1980592539e2d26a4e111e0ff4b0cc63b3dfd6ea5de459d80d3f base_tag=ghcr.io/swarm-routing/ns3-dev:3.48-optimized-fb7596b build_profile=optimized modules=swarm-core@8181a491cff4dbde8b0fdd7b11278fc022b0a172,routing-bench@3d279b83392a00288050574cee4288f30205658b,beeadhoc@470d6c9fca41898c8696db213badd7634eb00f2e key=b14b9bfb34073b72311839f0f7ec289df9e4889d82430719fe68d333454a5ba7
