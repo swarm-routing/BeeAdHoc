@@ -1,0 +1,94 @@
+# Copyright (c) 2026 Daniel Joppi (https://github.com/swarm-routing)
+# SPDX-License-Identifier: MIT OR GPL-2.0-only
+#
+# BeeAdHoc's second anchor, re-registered as an amendment: generation
+# `bee-anchor-w05e` (#251). [W05] (GECCO 2005,
+# https://doi.org/10.1145/1068009.1068034) §4 and §4.2, Table 2: "BeeAdHoc
+# sends the fewest control packets at every speed range", against DSR, AODV
+# and DSDV ([WF05] §4.1, Fig. 2(d) shows the same).
+#
+# Why a new id. `bee-anchor-w05d` (anchor-w05d.yaml, #337) was withdrawn
+# unread on 2026-12-08
+# (https://github.com/swarm-routing/BeeAdHoc/issues/251#issuecomment-7517793949):
+# by the maintainer's decision of that day
+# (https://github.com/swarm-routing/.github/issues/1197#issuecomment-7517798833)
+# every protocol benchmarks on one shared pair, ns3-dev ns-3.49 optimized by
+# digest and routing-bench with the NS3-001 AODV guard, and `bee-anchor-w05d`
+# was registered on ns-3.48 with routing-bench 3d279b8, which has no guard.
+# Its four dispatched jobs were cancelled before any result; no cell was
+# collected and no verdict read. This plan is an amendment; it never edits
+# anchor-w05d.yaml or anchor-w05c.yaml.
+#
+# Against `bee-anchor-w05d`, this plan changes exactly:
+#   1. image: the shared ns-3.49-optimized digest, not 3.48-optimized;
+#   2. routing-bench 5c2e6b9 (the NS3-001 AODV guard), through the dependency
+#      commits benchmark-cell.yml names at the frozen ref (#338; swarm-core
+#      stays swarm-adapter-ns3 8181a49);
+#   3. ref and source_sha: #338's merge commit 7f514ab, which carries those
+#      pins; core/ and ns3/ are unchanged since 470d6c9 (w05d's source_sha).
+# Everything else is `bee-anchor-w05d`'s: transport UDP (the papers' CBR
+# traffic, [W05] §4, [WF05] §4; repo choice: the harness's only transport that
+# enforces --cbrBps, NST-002, https://github.com/swarm-routing/sim-tools/issues/485;
+# no foreign forager is piggybacked under UDP, [PG460] §13.7.1, #293),
+# [W05] §4's 2400 x 800 m and U[1, S] m/s for S in {5, 10, 15, 20}, pause 60 s,
+# 50 nodes, 1000 s, 25 flows of 10 packets/s of 64 bytes (--cbrBps=5120),
+# two-ray at 250 m, AODV and DSDV as references, seeds 1-20 paired in five
+# blocks of four, freeze: true, and the gate below. Not dispatched before the
+# registration is confirmed on #251; any later change is a new generation,
+# never an edit of this one.
+#
+#   Rule (PRIMARY, gates the anchor; unchanged): at each speed range,
+#   beeadhoc's NRL is below AODV's and below DSDV's, paired by seed: the 95 %
+#   CI of (beeadhoc - other), n = 20, lies wholly below zero. PASS if this
+#   holds against both at >= 3 of the 4 speed ranges; otherwise MISS, written
+#   into docs/fidelity.md "Anchor history". SECONDARY (reported, not gated):
+#   PDR and d99 delay, beeadhoc minus each reference, from the same lines.
+#   Under UDP CBR, NRL's denominator (delivered data packets) is bounded by
+#   the offered load.
+#
+#   Deviations from [W05], stated before the run: ns-3 3.49 and this
+#   repository's kernel-module core/ (1); NRL, not total control packets (2);
+#   no DSR arm (3); 20 paired seeds with CIs, not five runs' means (4); 25
+#   flows between disjoint node pairs, not one per node (5); [W05]'s
+#   pause-time and load series are not cells (6); UDP, where [PG439]'s runs,
+#   whose counts Table 2 matches, used CBR over TCP (7).
+#
+# Cells: one per [W05] speed range, S in {5, 10, 15, 20}; seeds 1-20 (RngRun)
+# in blocks --firstRun=1, 5, 9, 13, 17. 20 jobs, at most 4 at once.
+#
+#   P=tools/bench/campaigns/anchor-w05e.yaml
+#   ns3-campaign plan $P                            # 20 jobs; dispatches nothing
+#   (campaign-tag.yml, generation bee-anchor-w05e, ref 7f514aba342cb1fadb38d7d19357682d6eb2ceea)
+#                                                   # the freeze tag; dispatched by the coordinator/maintainer
+#   ns3-campaign dispatch $P --cap 4                # re-run until all are dispatched
+#   ns3-campaign status $P --brief
+#   ns3-campaign collect $P --out .campaign/bee-anchor-w05e/cells
+#   grep -ho '\(swarm-core\|routing-bench\)@[0-9a-f]*' .campaign/bee-anchor-w05e/cells/*.txt | sort -u
+#                                                   # 2 lines: one dependency set
+#   ns3-campaign verdicts $P --dir .campaign/bee-anchor-w05e/cells
+generation: bee-anchor-w05e
+ref: 7f514aba342cb1fadb38d7d19357682d6eb2ceea
+freeze: true
+repo: swarm-routing/BeeAdHoc
+source_sha: 7f514aba342cb1fadb38d7d19357682d6eb2ceea
+workflow: benchmark-cell.yml
+program: routing-compare
+# ns3-dev ns-3.49 optimized by digest, the org's shared benchmark image (2026-12-08).
+image: ghcr.io/swarm-routing/ns3-dev@sha256:adf4c856ebf6942ebf3006d1cc12e911ef36257f2cfd96492d8a7b44eeb79b6b
+cap: 4
+control: beeadhoc
+# `verdicts` prints beeadhoc minus each, paired by seed.
+reference: [aodv, dsdv]
+
+arms:
+  beeadhoc: ""
+
+x-field: &field "--scenario=paper --runs=4 --nNodes=50 --time=1000 --areaX=2400 --areaY=800 --flows=25 --cbrBps=5120 --speedMin=1 --pause=60 --propagation=tworay --range=250 --diag --mobility=rwp --transport=udp --protocols=aodv,dsdv,beeadhoc"
+cells:
+  bee-w05e-s5: {workflow: benchmark-cell.yml, inputs: {harness: routing-compare, args: *field, extraArgs: "--speed=5"}, blocks: [1, 5, 9, 13, 17]}
+  bee-w05e-s10: {workflow: benchmark-cell.yml, inputs: {harness: routing-compare, args: *field, extraArgs: "--speed=10"}, blocks: [1, 5, 9, 13, 17]}
+  bee-w05e-s15: {workflow: benchmark-cell.yml, inputs: {harness: routing-compare, args: *field, extraArgs: "--speed=15"}, blocks: [1, 5, 9, 13, 17]}
+  bee-w05e-s20: {workflow: benchmark-cell.yml, inputs: {harness: routing-compare, args: *field, extraArgs: "--speed=20"}, blocks: [1, 5, 9, 13, 17]}
+
+jobs:
+  - {arms: [beeadhoc], cells: "*"}
