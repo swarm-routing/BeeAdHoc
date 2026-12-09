@@ -296,8 +296,8 @@ version*), and its DSDV comparison may be thin by the report's own account.
   [`benchmarks/v1.0.0-anchor.md`](benchmarks/v1.0.0-anchor.md)). BeeAdHoc's
   NRL is below AODV's at every speed range (−3.48 to −5.38) and above DSDV's
   at every speed range (+1.76 to +2.54, every interval above zero). The cells
-  carried the registered load (UDP, `thrput` 93–139 kbit/s against 128
-  offered). Under the comparator rule, the page is BeeAdHoc's written
+  carried the registered load (UDP; mean `thrput` over the 20 seeds,
+  per protocol and speed range, 93–139 kbit/s against 128 offered). Under the comparator rule, the page is BeeAdHoc's written
   infeasibility verdict for the anchor in [W05]'s scenario.
 
 ## Shared plumbing (from the arm)
