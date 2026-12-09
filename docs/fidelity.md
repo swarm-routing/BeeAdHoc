@@ -277,6 +277,28 @@ version*), and its DSDV comparison may be thin by the report's own account.
   `results/cells/bee-anchor-w05c/`. A new registration under a new id
   (`bee-anchor-w05d`) is drafted on #251 as an amendment. `bee-anchor-2`'s
   MISS on [PG460] §7.2.5's scenario stands as its own record.
+- **`bee-anchor-w05d` (2026-12-08): withdrawn unread.** w05c's design over UDP
+  (the papers' CBR traffic; repo choice, NST-002), plan #337. Withdrawn before
+  any result when the maintainer moved every protocol to one shared ns-3.49
+  image with a guarded routing-bench
+  ([decision](https://github.com/swarm-routing/.github/issues/1197#issuecomment-7517798833);
+  [#251](https://github.com/swarm-routing/BeeAdHoc/issues/251#issuecomment-7517793949)).
+- **Pre-registration (`bee-anchor-w05e`, 2026-12-08).** `bee-anchor-w05d` on
+  the shared pair: ns3-dev ns-3.49 optimized by digest, routing-bench
+  `5c2e6b9` (the NS3-001 AODV guard), BeeAdHoc `7f514ab` (#338; `core/` as at
+  `470d6c9`). UDP, [W05] §4's scenario at U[1, S] m/s for S ∈ {5, 10, 15, 20},
+  25 flows × 5120 bit/s, AODV and DSDV, seeds 1–20 paired; gate: NRL below
+  both at ≥ 3 of 4 speed ranges
+  ([#251](https://github.com/swarm-routing/BeeAdHoc/issues/251#issuecomment-7519750063)).
+  Plan file: `tools/bench/campaigns/anchor-w05e.yaml` (#339).
+- **Verdict (2026-12-09): MISS, 0 of 4 speed ranges**
+  ([#251](https://github.com/swarm-routing/BeeAdHoc/issues/251#issuecomment-7540087906);
+  [`benchmarks/v1.0.0-anchor.md`](benchmarks/v1.0.0-anchor.md)). BeeAdHoc's
+  NRL is below AODV's at every speed range (−3.48 to −5.38) and above DSDV's
+  at every speed range (+1.76 to +2.54, every interval above zero). The cells
+  carried the registered load (UDP, `thrput` 93–139 kbit/s against 128
+  offered). Under the comparator rule, the page is BeeAdHoc's written
+  infeasibility verdict for the anchor in [W05]'s scenario.
 
 ## Shared plumbing (from the arm)
 
