@@ -125,7 +125,7 @@ the commit `swarm-core.lock` names and routing-bench at a pinned ns3-tools commi
 image given by digest, and runs `routing-compare`. Every protocol benchmarks on
 one shared pair (maintainer decision 2026-12-08,
 https://github.com/swarm-routing/.github/issues/1197#issuecomment-7517798833):
-the image `ghcr.io/swarm-routing/ns3-dev@sha256:63dd729d70e570d4a6f39a5a0a5b415f47f048088925e8bf523a3a902c4a214d`
+the image `ghcr.io/swarm-routing/ns3-dev@sha256:07e6332093217db66896defe2c8ac3f9ef29782948cae1809573455ff166d6e8`
 (ns-3.49 optimized), named in each plan, and routing-bench at
 `5c2e6b93e85863f29c948f7aff0eeae46e32a251` (the NS3-001 AODV guard), named in
 `benchmark-cell.yml`; no rolling image tag. Campaign plans live in
