@@ -44,6 +44,7 @@ docs/       fidelity.md: the fidelity sheet (#13), every row against PG 460's Li
 .github/workflows/benchmark-cell.yml   one benchmark cell at a pinned source_sha (reusable-benchmark-cell.yml, build mode); dispatched by ns3-campaign
 tools/bench/campaigns/   campaign plans: smoke.yaml (the change-test smoke against the base), anchor.yaml (the anchor, generation bee-anchor-2)
 results/cells/<gen>/     the collected cells of each campaign that gates a release (bee-anchor-2: the v0.2.0 anchor, docs/benchmarks/v0.2.0-anchor.md; bee-anchor-w05c: a run recorded as not an anchor verdict, docs/benchmarks/bee-anchor-w05c.md; bee-anchor-w05e: the v1.0.0 anchor, docs/benchmarks/v1.0.0-anchor.md)
+results/cells/smoke-cost-seed-1/   smoke-shaped cells (no-op change test) that only seed the ns3-image check's cost estimate; they gate nothing
 ```
 
 ## Build & verify

@@ -1,0 +1,43 @@
+# Smoke-shaped cells that seed a cost estimate (generation `smoke-cost-seed-1`).
+# They gate nothing: no PR's change test, no anchor, no release.
+#
+# Why: swarm-routing/.github's `ns3-image check` estimates each protocol's
+# smoke cost from the cells committed under results/cells/. BeeAdHoc had
+# committed only anchor cells (bee-anchor-2, bee-anchor-w05c, bee-anchor-w05e),
+# far heavier than the smoke, so the estimate overshot (571 runner-min against
+# a 240 budget, where the smoke costs about 35) and refused an image bump
+# (swarm-routing/.github#1247). swarm-routing/.github#1248 seeds the estimate
+# from cells whose ##CONFIG## matches a smoke cell; swarm-routing/sim-tools#504
+# is the real fix. These two cells are smoke.yaml's grid-rwp and static-mesh,
+# unchanged, run as a no-op change test: both pins are main's head (2d79d13,
+# #346), so head minus base is zero by construction.
+#
+#   P=tools/bench/campaigns/smoke-cost-seed-1.yaml
+#   ns3-campaign plan $P                            # 4 jobs; dispatches nothing
+#   ns3-campaign dispatch $P --cap 4
+#   ns3-campaign status $P --brief
+#   ns3-campaign collect $P --out .campaign/smoke-cost-seed-1/cells
+#   ns3-campaign verdicts $P --dir .campaign/smoke-cost-seed-1/cells
+generation: smoke-cost-seed-1
+ref: main
+repo: swarm-routing/BeeAdHoc
+workflow: benchmark-cell.yml
+program: routing-compare
+cap: 4
+control: base
+# ns3-dev ns-3.49 optimized by digest, smoke.yaml's image.
+image: ghcr.io/swarm-routing/ns3-dev@sha256:63dd729d70e570d4a6f39a5a0a5b415f47f048088925e8bf523a3a902c4a214d
+pins:
+  base: {source_sha: 2d79d13bf349c936cf717e12915f1292bc8c2a55}
+  head: {source_sha: 2d79d13bf349c936cf717e12915f1292bc8c2a55}
+
+arms:
+  base: ""
+  head: ""
+
+cells:
+  grid-rwp: {workflow: benchmark-cell.yml, inputs: {harness: routing-compare, args: "--scenario=paper --nNodes=50 --time=300 --areaX=1500 --areaY=300 --speed=20 --pause=30 --range=300 --propagation=range --mobility=rwp --transport=udp --diag --firstRun=1 --runs=20 --protocols=beeadhoc"}}
+  static-mesh: {workflow: benchmark-cell.yml, inputs: {harness: routing-compare, args: "--scenario=paper --nNodes=50 --time=300 --areaX=1500 --areaY=300 --speed=20 --pause=300 --range=300 --propagation=range --mobility=rwp --transport=udp --diag --firstRun=1 --runs=20 --protocols=beeadhoc"}}
+
+jobs:
+  - {arms: [base, head], cells: "*"}
