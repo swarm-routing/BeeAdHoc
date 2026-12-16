@@ -49,7 +49,7 @@ concurrency:
 
 jobs:
   ci:
-    uses: swarm-routing/.github/.github/workflows/reusable-ns3-ci.yml@8ac0374c773f51deaa4bc9ac0736859ff402b540 # main@2026-12-16
+    uses: swarm-routing/.github/.github/workflows/reusable-ns3-ci.yml@aa1b88fc15d7b725ee643c3333b1757bdb51743c # main@2026-12-16
     with:
       modules: beeadhoc=ns3
       # released versions (swarm-routing/ns3-swarm-core#134); the moving refs in the
@@ -86,5 +86,5 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: swarm-routing/.github/.github/workflows/reusable-codecov.yml@8ac0374c773f51deaa4bc9ac0736859ff402b540 # main@2026-12-16
+    uses: swarm-routing/.github/.github/workflows/reusable-codecov.yml@aa1b88fc15d7b725ee643c3333b1757bdb51743c # main@2026-12-16
 
