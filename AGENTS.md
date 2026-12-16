@@ -125,9 +125,9 @@ the commit `swarm-core.lock` names and routing-bench at a pinned ns3-tools commi
 image given by digest, and runs `routing-compare`. Every protocol benchmarks on
 one shared pair (maintainer decision 2026-12-08,
 https://github.com/swarm-routing/.github/issues/1197#issuecomment-7517798833):
-the image `ghcr.io/swarm-routing/ns3-dev@sha256:08be8f94a58dc17c597fa263ad33bb9ba08359bed599c895798f69c855d1dfc3`
+the image `ghcr.io/swarm-routing/ns3-dev@sha256:3641aa0e1beff77c5cec9805b65ca8e9f4f74fafc7fd82beae2f50608f1191ce`
 (ns-3.49 optimized), named in each plan, and routing-bench at
-`5c2e6b93e85863f29c948f7aff0eeae46e32a251` (the NS3-001 AODV guard), named in
+`c0b32385ade735dc4a8cb1bf802e104c4e385713` (the NS3-001 AODV guard), named in
 `benchmark-cell.yml`; no rolling image tag. Campaign plans live in
 `tools/bench/campaigns/` and run through `ns3-campaign` (swarm-routing/ns3-tools
 `python/ns3_tool/change_plan.py`; its docstring is the plan format).
