@@ -42,7 +42,7 @@ program: routing-compare
 cap: 4
 control: base
 # ns3-dev ns-3.49 optimized by digest, the org's shared benchmark image (2026-12-08).
-image: ghcr.io/swarm-routing/ns3-dev@sha256:3641aa0e1beff77c5cec9805b65ca8e9f4f74fafc7fd82beae2f50608f1191ce
+image: ghcr.io/swarm-routing/ns3-dev@sha256:3217557e1c56a2a3b951a9d98fbda84fd406b8d7cf1215de9436c69410d326ad
 pins:
   base: {source_sha: 757062940b21980de112292339d4978919fc0b57}
   head: {source_sha: 062d3cc81404bd5cb4b6b3605f4523830938dcbc}
