@@ -111,6 +111,20 @@ public:
     /// twice, changes nothing.
     void deliverData(const RouteTrailer& trailer, ForagerType type);
 
+    /// The node goes down (a shutdown or a crash, #99): forgets the foragers,
+    /// the scout seen list and every search, and voids the timers scheduled so
+    /// far (a relay waiting out its jitter, the MAXAGE collector). Sends
+    /// nothing and calls no RouteReady or DiscardPending: the held packets are
+    /// the adapter's to drop. The scout id counter alone goes on, since a
+    /// neighbour's seen list may still hold this node's earlier ids and would
+    /// drop the restarted node's scouts as repeats (fidelity row "A node
+    /// leaves and joins again").
+    void clear();
+
+    /// The node is up again after clear(): runs the MAXAGE collector again (a
+    /// second call leaves one). The constructor does this for a new router.
+    void start();
+
     /// Where swarms go. Without one (the default) no swarm is built: the
     /// foreign foragers stay in the store.
     void setSwarmSink(SwarmSink sink) { swarmSink_ = std::move(sink); }
@@ -151,7 +165,7 @@ private:
     std::uint8_t ownLevel() const;
     void sendScout(NodeAddress dest, Search& search);
     void onResendTimer(NodeAddress dest, std::uint32_t id);
-    void collectTimer();
+    void scheduleCollect();
     void onForwardScout(const Scout& scout);
     void onBackwardScout(const Scout& scout);
     /// Listing 13.30's trigger for the foragers of `type` held for `source`.
@@ -179,6 +193,10 @@ private:
     swarm::core::DedupHistory seen_;          // SCOUTLISTLENGTH: (source, id)
     std::map<NodeAddress, Search> searches_;  // RXMTLISTLENGTH
     std::uint32_t nextScoutId_ = 1;
+    /// Moved by clear() and start(): a relay or collector timer scheduled
+    /// under an earlier one does nothing (ITimerScheduler::schedule has no
+    /// cancel).
+    std::uint64_t life_ = 0;
 };
 
 }  // namespace beeadhoc::core

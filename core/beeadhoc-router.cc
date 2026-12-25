@@ -17,9 +17,23 @@ Router::Router(NodeAddress self, const Config& config, swarm::core::IClock& cloc
     : self_(self), config_(config), clock_(clock), rng_(rng), timers_(timers), energy_(energy),
       sink_(std::move(sink)), routeReady_(std::move(routeReady)), observer_(observer),
       store_(config, observer), seen_(config.scoutSeenListLength) {
+    start();
+}
+
+void Router::start() {
+    ++life_;
     // The MAXAGE timer of [PG460] §13.3, read as the same age-based collection
     // run every MAXAGE (fidelity row IPT_BEEADHOC_MAXAGE).
-    if (config_.maxAge > 0.0) timers_.schedule(config_.maxAge, [this] { collectTimer(); });
+    if (config_.maxAge > 0.0) scheduleCollect();
+}
+
+void Router::clear() {
+    ++life_;
+    for (const auto& [dest, search] : searches_)
+        timers_.cancel(search.resend);
+    searches_.clear();
+    seen_.clear();
+    store_.clear();
 }
 
 std::uint8_t Router::ownLevel() const {
@@ -272,9 +286,12 @@ void Router::onResendTimer(NodeAddress dest, std::uint32_t id) {
     sendScout(dest, search);
 }
 
-void Router::collectTimer() {
-    store_.collect(clock_.now());
-    timers_.schedule(config_.maxAge, [this] { collectTimer(); });
+void Router::scheduleCollect() {
+    timers_.schedule(config_.maxAge, [this, life = life_] {
+        if (life != life_) return;
+        store_.collect(clock_.now());
+        scheduleCollect();
+    });
 }
 
 void Router::onScout(const Scout& scout, NodeAddress /*from*/) {
@@ -318,8 +335,8 @@ void Router::onForwardScout(const Scout& scout) {
     relay.route.push_back(self_);
     relay.info = pushInfo(scout.info, ownLevel());
     const Time delay = rng_.uniform() * config_.scoutJitterMax;
-    timers_.schedule(delay, [this, s = std::move(relay)]() mutable {
-        emit(ScoutDecision::broadcast(std::move(s)));
+    timers_.schedule(delay, [this, life = life_, s = std::move(relay)]() mutable {
+        if (life == life_) emit(ScoutDecision::broadcast(std::move(s)));
     });
 }
 

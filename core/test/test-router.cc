@@ -254,6 +254,67 @@ void TestScoutRouteRepeats(Checker& c) {
     }
 }
 
+void TestLifecycle(Checker& c) {
+    const Config config;
+    {
+        Network net(4, config, 8);
+        net.chain();
+        net.at(0).routeOutput(2, ForagerType::Energy);
+        net.clock().runUntil(1.0);
+        net.at(0).routeOutput(9, ForagerType::Energy);  // a search with no answer
+        c.check(net.at(0).foragers().destinations() == 1 && net.at(0).searching(9),
+                "foragers and a search before the node goes down");
+        const auto ready = net.ready.size();
+        net.at(0).clear();
+        const int sent = net.broadcasts(0);
+        c.check(net.at(0).foragers().destinations() == 0 && !net.at(0).searching(9),
+                "clear() forgets foragers and searches in one call");
+        net.clock().runUntil(5.0);
+        c.check(net.broadcasts(0) == sent && net.ready.size() == ready && net.discards.empty(),
+                "down: no resend, no RouteReady, no DiscardPending");
+        // Node 1 was not down: it still holds node 0's scout ids. A counter
+        // back at 1 would make it drop this scout as a repeat.
+        net.at(0).start();
+        net.at(0).routeOutput(2, ForagerType::Energy);
+        net.clock().runUntil(5.4);
+        c.check(net.broadcasts(0) == sent + 1 && net.at(0).foragers().destinations() == 1,
+                "up again: the first scout finds the route");
+    }
+    {
+        // The relay: its seen list and the scout waiting out its jitter.
+        Network net(3, config, 8);
+        net.link(0, 1);
+        Scout s;
+        s.source = 0;
+        s.destination = 2;
+        s.id = 1;
+        s.ttl = 2;
+        s.route = {0};
+        net.at(1).onScout(s, 0);
+        net.at(1).clear();
+        net.clock().runUntil(1.0);
+        c.check(net.broadcasts(1) == 0, "a relay scheduled before clear() is not sent");
+        net.at(1).start();
+        net.at(1).onScout(s, 0);
+        net.at(1).onScout(s, 0);
+        net.clock().runUntil(2.0);
+        c.check(net.broadcasts(1) == 1, "the seen list starts empty, and works");
+    }
+    for (const bool restarted : {true, false}) {
+        // The collector alone (no collection on a put) after a clear().
+        Config idle = config;
+        idle.garbageProbability = 0.0;
+        Network net(2, idle, 8);
+        net.chain();
+        net.at(0).clear();
+        if (restarted) net.at(0).start();
+        net.at(0).routeOutput(1, ForagerType::Energy);
+        net.clock().runUntil(3 * idle.maxAge);
+        c.check((net.at(0).foragers().destinations() == 0) == restarted,
+                "the MAXAGE collector stops at clear() and runs again after start()");
+    }
+}
+
 void TestLateScout(Checker& c) {
     // A returned scout with no search out for its destination (a late answer
     // to an earlier ring, after the search ended): its foragers are added, and
