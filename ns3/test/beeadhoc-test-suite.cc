@@ -14,6 +14,8 @@
 //   delivered over the source route 0 -> 1 -> 2 -> 3, and foreign foragers
 //   left at the destination (INPUT chain); one-way traffic past SWARMSIZE
 //   foreign foragers sends a swarm home;
+// - the attributes (#107): one per core::Config field with the core's default,
+//   and the values set reach the router and the decoders' caps;
 // - the battery port: a relay draining an ns-3 energy source shows up, through
 //   the EnergyMetricHook, as its 3-bit level in the returned scout's info;
 // - determinism: the same seed gives the same scout and delivery trace,
@@ -42,8 +44,10 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace ns3;
@@ -82,6 +86,20 @@ Ptr<Packet> FromBytes(const std::vector<uint8_t>& b) {
     return Create<Packet>(b.data(), static_cast<uint32_t>(b.size()));
 }
 
+/// The readers at the default configuration's caps.
+constexpr ::beeadhoc::core::Config kDefaultConfig{};
+constexpr std::size_t kDefaultCap = ns3::beeadhoc::MaxRouteNodes(kDefaultConfig);
+
+std::optional<Scout> DecodeScout(Ptr<const Packet> p) {
+    return ns3::beeadhoc::DecodeScoutPacket(p, kDefaultCap);
+}
+std::optional<::beeadhoc::core::Swarm> DecodeSwarm(Ptr<const Packet> p) {
+    return ns3::beeadhoc::DecodeSwarmPacket(p, kDefaultCap, kDefaultConfig.swarmSize);
+}
+std::optional<ns3::beeadhoc::RouteTrailerAt> ReadTrailer(Ptr<const Packet> p, uint8_t protocol) {
+    return ns3::beeadhoc::ReadRouteTrailer(p, protocol, kDefaultCap);
+}
+
 Scout SampleScout() {
     Scout s;
     s.mode = ScoutMode::Backward;
@@ -113,7 +131,7 @@ private:
             const uint32_t size = static_cast<uint32_t>(Scout::kFixedWireSize + 4 * s.route.size());
             NS_TEST_ASSERT_MSG_EQ(p->GetSize(), size, "fixed part + 4 bytes per route node");
             NS_TEST_EXPECT_MSG_EQ(Bytes(p)[0], Scout::kWireVersion, "leading version byte");
-            const auto decoded = ns3::beeadhoc::DecodeScoutPacket(p);
+            const auto decoded = DecodeScout(p);
             NS_TEST_ASSERT_MSG_EQ(decoded.has_value(), true, "decodes");
             NS_TEST_EXPECT_MSG_EQ((*decoded == s), true, "same scout back");
             ns3::beeadhoc::ScoutHeader h;
@@ -166,7 +184,7 @@ private:
         NS_TEST_EXPECT_MSG_EQ(first.GetDestinationPort(), 9u, "the UDP header stays first");
         NS_TEST_EXPECT_MSG_EQ(Bytes(d)[8], ::beeadhoc::core::RouteTrailer::kWireVersion,
                               "the trailer right after it");
-        const auto read = ns3::beeadhoc::ReadRouteTrailer(d, 17);
+        const auto read = ReadTrailer(d, 17);
         NS_TEST_ASSERT_MSG_EQ(read.has_value(), true, "the trailer reads back");
         NS_TEST_EXPECT_MSG_EQ((read->trailer == t), true, "the same trailer");
         NS_TEST_EXPECT_MSG_EQ(read->size, static_cast<uint32_t>(t.wireSize()), "its size");
@@ -183,10 +201,9 @@ private:
         sw.foragers = {{{1, 2, 3, 4}, 0x1FF}};
         Ptr<Packet> sp = ns3::beeadhoc::MakeSwarmPacket(sw);
         NS_TEST_EXPECT_MSG_EQ(Bytes(sp)[1], ::beeadhoc::core::kSwarmKind, "the swarm's kind byte");
-        const auto swBack = ns3::beeadhoc::DecodeSwarmPacket(sp);
+        const auto swBack = DecodeSwarm(sp);
         NS_TEST_EXPECT_MSG_EQ((swBack.has_value() && *swBack == sw), true, "the same swarm");
-        NS_TEST_EXPECT_MSG_EQ(ns3::beeadhoc::DecodeScoutPacket(sp).has_value(), false,
-                              "not a scout");
+        NS_TEST_EXPECT_MSG_EQ(DecodeScout(sp).has_value(), false, "not a scout");
     }
 };
 
@@ -202,7 +219,7 @@ public:
 private:
     void DoRun() override {
         namespace core = ::beeadhoc::core;
-        const std::size_t cap = ns3::beeadhoc::MaxScoutRouteNodes();
+        const std::size_t cap = kDefaultCap;
         auto route = [](std::size_t n) {
             std::vector<core::NodeAddress> r;
             for (std::size_t i = 0; i < n; ++i)
@@ -221,20 +238,24 @@ private:
             p->AddAtEnd(Create<Packet>(5));  // a payload after it is not read
             NS_TEST_EXPECT_MSG_EQ(p->RemoveHeader(h), want.size(), "scout: its bytes consumed");
             NS_TEST_EXPECT_MSG_EQ((h.IsValid() && h.Get() == s), true, "scout: read back");
-            const auto d = ns3::beeadhoc::DecodeScoutPacket(FromBytes(want));
+            const auto d = DecodeScout(FromBytes(want));
             NS_TEST_EXPECT_MSG_EQ((d.has_value() && *d == s), true, "scout: decoded");
         }
         {
-            // One node past the cap: the count's bytes are consumed, invalid.
+            // One node past the cap: refused. The header has no configuration
+            // and takes it; past any MaxHops the count's bytes are consumed,
+            // invalid.
             Scout s = SampleScout();
             s.route = route(cap + 1);
-            const std::vector<uint8_t> over = core::encodeScout(s);
+            std::vector<uint8_t> over = core::encodeScout(s);
+            NS_TEST_EXPECT_MSG_EQ(DecodeScout(FromBytes(over)).has_value(), false,
+                                  "over the cap: no scout");
+            s.route = route(ns3::beeadhoc::kRouteNodesLimit + 1);
+            over = core::encodeScout(s);
             ns3::beeadhoc::ScoutHeader h;
             NS_TEST_EXPECT_MSG_EQ(FromBytes(over)->RemoveHeader(h), over.size(),
-                                  "over the cap: the announced bytes consumed");
-            NS_TEST_EXPECT_MSG_EQ(h.IsValid(), false, "over the cap: invalid");
-            NS_TEST_EXPECT_MSG_EQ(ns3::beeadhoc::DecodeScoutPacket(FromBytes(over)).has_value(),
-                                  false, "over the cap: no scout");
+                                  "over the limit: the announced bytes consumed");
+            NS_TEST_EXPECT_MSG_EQ(h.IsValid(), false, "over the limit: invalid");
         }
 
         for (std::size_t n : {std::size_t{2}, cap}) {
@@ -253,7 +274,7 @@ private:
                                       true, "trailer: Serialize writes encodeTrailer's bytes");
                 Ptr<Packet> raw = FromBytes(want);
                 raw->AddAtEnd(Create<Packet>(16));
-                const auto read = ns3::beeadhoc::ReadRouteTrailer(raw, 6);
+                const auto read = ReadTrailer(raw, 6);
                 NS_TEST_EXPECT_MSG_EQ(
                     (read.has_value() && read->trailer == t && read->size == want.size()), true,
                     "trailer: read at the front of a non-UDP payload");
@@ -262,8 +283,8 @@ private:
                 NS_TEST_EXPECT_MSG_EQ((h.IsValid() && h.Get() == t), true, "trailer: read back");
             }
         }
-        NS_TEST_EXPECT_MSG_EQ(ns3::beeadhoc::ReadRouteTrailer(Create<Packet>(7), 17).has_value(),
-                              false, "a UDP payload shorter than a UDP header has no trailer");
+        NS_TEST_EXPECT_MSG_EQ(ReadTrailer(Create<Packet>(7), 17).has_value(), false,
+                              "a UDP payload shorter than a UDP header has no trailer");
 
         const std::size_t swarmSize = core::Config{}.swarmSize;
         for (std::size_t k : {std::size_t{0}, std::size_t{1}, swarmSize, swarmSize + 1}) {
@@ -275,9 +296,56 @@ private:
             const std::vector<uint8_t> want = core::encodeSwarm(sw);
             NS_TEST_EXPECT_MSG_EQ((Bytes(ns3::beeadhoc::MakeSwarmPacket(sw)) == want), true,
                                   "swarm: encodeSwarm's bytes, past the decoders' cap too");
-            const auto d = ns3::beeadhoc::DecodeSwarmPacket(FromBytes(want));
+            const auto d = DecodeSwarm(FromBytes(want));
             NS_TEST_EXPECT_MSG_EQ((d.has_value() && *d == sw), k <= swarmSize,
                                   "swarm: decoded up to SWARMSIZE foragers, refused past it");
+        }
+    }
+};
+
+/// #107: the decoders take the configured caps, one MaxHops for all three.
+class HeaderCapsTestCase : public TestCase {
+public:
+    HeaderCapsTestCase() : TestCase("header: the readers' caps follow MaxHops and SwarmSize") {}
+
+private:
+    void DoRun() override {
+        namespace core = ::beeadhoc::core;
+        namespace bee = ns3::beeadhoc;
+        for (int maxHops : {2, 11, static_cast<int>(bee::kMaxHopsLimit)}) {
+            core::Config config;
+            config.maxHops = maxHops;
+            const std::size_t cap = bee::MaxRouteNodes(config);
+            NS_TEST_EXPECT_MSG_EQ(cap, static_cast<std::size_t>(maxHops) + 1, "MaxHops + 1 nodes");
+            for (std::size_t n : {cap, cap + 1}) {
+                std::vector<core::NodeAddress> route(n);
+                for (std::size_t i = 0; i < n; ++i)
+                    route[i] = static_cast<core::NodeAddress>(i + 1);
+                const bool fits = n == cap;
+                Scout s = SampleScout();
+                s.route = route;
+                const auto scout = bee::DecodeScoutPacket(bee::MakeScoutPacket(s), cap);
+                NS_TEST_EXPECT_MSG_EQ((scout.has_value() && *scout == s), fits, "scout");
+                core::RouteTrailer t;
+                t.route = route;
+                t.piggyback = core::RouteTrailer::Piggyback{route, 7};
+                Ptr<Packet> datagram = Create<Packet>(16);
+                datagram->AddHeader(UdpHeader());
+                const auto read =
+                    bee::ReadRouteTrailer(bee::AddRouteTrailer(datagram, 17, t), 17, cap);
+                NS_TEST_EXPECT_MSG_EQ((read.has_value() && read->trailer == t), fits, "trailer");
+                // More foragers than SWARMSIZE's default: past the stack buffer.
+                core::Swarm sw;
+                sw.source = 4;
+                sw.destination = 1;
+                sw.route = route;
+                sw.foragers.assign(30, core::Swarm::Cargo{route, 7});
+                Ptr<Packet> sp = bee::MakeSwarmPacket(sw);
+                const auto swarm = bee::DecodeSwarmPacket(sp, cap, 30);
+                NS_TEST_EXPECT_MSG_EQ((swarm.has_value() && *swarm == sw), fits, "swarm");
+                NS_TEST_EXPECT_MSG_EQ(bee::DecodeSwarmPacket(sp, cap, 29).has_value(), false,
+                                      "a swarm past SwarmSize");
+            }
         }
     }
 };
@@ -316,7 +384,7 @@ private:
                 if (shape == 1) b.resize(Mix(s) % b.size());
                 if (shape == 2) b.push_back(static_cast<uint8_t>(Mix(s)));
             }
-            const auto scout = ns3::beeadhoc::DecodeScoutPacket(FromBytes(b));
+            const auto scout = DecodeScout(FromBytes(b));
             ns3::beeadhoc::ScoutHeader h;  // the header path must not overrun either
             FromBytes(b)->RemoveHeader(h);
             if (!scout) continue;
@@ -356,7 +424,7 @@ private:
                 if (shape == 1) b.resize(Mix(s) % b.size());
                 if (shape == 2) b.push_back(static_cast<uint8_t>(Mix(s)));
             }
-            if (const auto t = ns3::beeadhoc::ReadRouteTrailer(FromBytes(b), 0)) {
+            if (const auto t = ReadTrailer(FromBytes(b), 0)) {
                 ++trailers;
                 const auto again = ::beeadhoc::core::encodeTrailer(t->trailer);
                 NS_TEST_ASSERT_MSG_EQ(again.size(), t->size, "the size read is the encoded size");
@@ -366,7 +434,7 @@ private:
             }
             ns3::beeadhoc::RouteTrailerHeader th;  // the header path must not overrun either
             FromBytes(b)->RemoveHeader(th);
-            if (const auto w = ns3::beeadhoc::DecodeSwarmPacket(FromBytes(b))) {
+            if (const auto w = DecodeSwarm(FromBytes(b))) {
                 ++swarms;
                 NS_TEST_ASSERT_MSG_EQ((::beeadhoc::core::encodeSwarm(*w) == b), true,
                                       "an accepted swarm re-encodes identically");
@@ -374,21 +442,17 @@ private:
         }
         NS_TEST_EXPECT_MSG_GT(trailers, 0u, "the trailer fuzz reaches the accepting path");
         NS_TEST_EXPECT_MSG_GT(swarms, 0u, "the swarm fuzz reaches the accepting path");
-        NS_TEST_EXPECT_MSG_EQ(ns3::beeadhoc::DecodeScoutPacket(Create<Packet>()).has_value(), false,
-                              "empty payload");
+        NS_TEST_EXPECT_MSG_EQ(DecodeScout(Create<Packet>()).has_value(), false, "empty payload");
         std::vector<uint8_t> trailing = valid;
         trailing.push_back(0);
-        NS_TEST_EXPECT_MSG_EQ(ns3::beeadhoc::DecodeScoutPacket(FromBytes(trailing)).has_value(),
-                              false, "trailing byte");
+        NS_TEST_EXPECT_MSG_EQ(DecodeScout(FromBytes(trailing)).has_value(), false, "trailing byte");
         std::vector<uint8_t> mode = valid;
         mode[1] = 3;
-        NS_TEST_EXPECT_MSG_EQ(ns3::beeadhoc::DecodeScoutPacket(FromBytes(mode)).has_value(), false,
-                              "unknown mode");
+        NS_TEST_EXPECT_MSG_EQ(DecodeScout(FromBytes(mode)).has_value(), false, "unknown mode");
         Scout longRoute = SampleScout();
-        longRoute.route.assign(ns3::beeadhoc::MaxScoutRouteNodes() + 1, 5);
-        NS_TEST_EXPECT_MSG_EQ(
-            ns3::beeadhoc::DecodeScoutPacket(ns3::beeadhoc::MakeScoutPacket(longRoute)).has_value(),
-            false, "a route past MaxHops + 1 nodes");
+        longRoute.route.assign(kDefaultCap + 1, 5);
+        NS_TEST_EXPECT_MSG_EQ(DecodeScout(ns3::beeadhoc::MakeScoutPacket(longRoute)).has_value(),
+                              false, "a route past MaxHops + 1 nodes");
     }
 };
 
@@ -420,16 +484,22 @@ struct ChainRun {
 
 class Chain {
 public:
+    uint32_t nodeCount = 4;  ///< the last one is the destination
+    /// Set on every node's protocol through BeeAdHocHelper::Set.
+    std::vector<std::pair<std::string, Ptr<const AttributeValue>>> attributes;
+
     /// `drainRelay`: give node 1 a 10 J battery drained at 8 J/s until
     /// t = 0.85 s (the source's first update, at 0.1 s, starts the draw), so
     /// 4 J, 40 %, is left when the first scout passes at t = 1 s.
     ChainRun Run(uint32_t seed, uint32_t packets, bool drainRelay = false, bool observe = false) {
         SwarmCoreSeed(seed);
         NodeContainer nodes;
-        nodes.Create(4);
+        nodes.Create(nodeCount);
+        const uint32_t last = nodeCount - 1;
+        m_last = std::to_string(last);
         MobilityHelper mobility;
         Ptr<ListPositionAllocator> pos = CreateObject<ListPositionAllocator>();
-        for (uint32_t i = 0; i < 4; ++i)
+        for (uint32_t i = 0; i < nodeCount; ++i)
             pos->Add(Vector(200.0 * i, 0.0, 0.0));
         mobility.SetPositionAllocator(pos);
         mobility.SetMobilityModel("ns3::ConstantPositionMobilityModel");
@@ -451,6 +521,8 @@ public:
         NetDeviceContainer devs = wifi.Install(phy, mac, nodes);
 
         BeeAdHocHelper bee;
+        for (const auto& [name, value] : attributes)
+            bee.Set(name, *value);
         bee.Install(nodes);
         if (drainRelay) {
             Ptr<energy::BasicEnergySource> battery = CreateObject<energy::BasicEnergySource>();
@@ -480,7 +552,7 @@ public:
         InternetStackHelper().AssignStreams(nodes, stream);
 
         m_run = ChainRun{};
-        for (uint32_t i = 0; i < 4; ++i) {
+        for (uint32_t i = 0; i < nodeCount; ++i) {
             Proto(nodes.Get(i))
                 ->TraceConnect("ScoutTx", std::to_string(i), MakeCallback(&Chain::ScoutTx, this));
             Proto(nodes.Get(i))
@@ -496,11 +568,11 @@ public:
                 p->TraceConnectWithoutContext("StateSize", MakeCallback(&Chain::StateSize, this));
             }
         }
-        Ptr<Socket> sink = Socket::CreateSocket(nodes.Get(3), UdpSocketFactory::GetTypeId());
+        Ptr<Socket> sink = Socket::CreateSocket(nodes.Get(last), UdpSocketFactory::GetTypeId());
         sink->Bind(InetSocketAddress(Ipv4Address::GetAny(), kDataPort));
         sink->SetRecvCallback(MakeCallback(&Chain::Receive, this));
         m_src = Socket::CreateSocket(nodes.Get(0), UdpSocketFactory::GetTypeId());
-        m_dst = ifs.GetAddress(3);
+        m_dst = ifs.GetAddress(last);
         for (uint32_t k = 0; k < packets; ++k) {
             Simulator::Schedule(Seconds(1.0 + 0.5 * k), &Chain::Send, this);
         }
@@ -508,7 +580,7 @@ public:
         Simulator::Run();
         m_run.queue0 = Proto(nodes.Get(0))->GetDeferredQueue()->Stats();
         m_run.foragers0 = Proto(nodes.Get(0))->Foragers(m_dst);
-        m_run.foragers3 = Proto(nodes.Get(3))->Foragers(ifs.GetAddress(0));
+        m_run.foragers3 = Proto(nodes.Get(last))->Foragers(ifs.GetAddress(0));
         m_run.kindForward = Proto(nodes.Get(0))->KindName(static_cast<uint8_t>(ScoutMode::Forward));
         m_run.kindBackward =
             Proto(nodes.Get(0))->KindName(static_cast<uint8_t>(ScoutMode::Backward));
@@ -527,7 +599,7 @@ private:
             ++m_run.forward;
         } else {
             ++m_run.backward;
-            if (node == "3") m_run.returnedInfo.push_back(info);
+            if (node == m_last) m_run.returnedInfo.push_back(info);
         }
         std::ostringstream os;
         os << Simulator::Now().GetNanoSeconds() << " n" << node << " tx mode=" << int{mode}
@@ -536,7 +608,7 @@ private:
     }
     void SwarmTx(std::string node, uint32_t foragers) {
         ++m_run.swarms;
-        if (node == "3") m_run.swarmForagers += foragers;
+        if (node == m_last) m_run.swarmForagers += foragers;
         std::ostringstream os;
         os << Simulator::Now().GetNanoSeconds() << " n" << node << " tx swarm=" << foragers;
         m_run.trace.push_back(os.str());
@@ -556,12 +628,13 @@ private:
         while (Ptr<Packet> p = s->Recv()) {
             ++m_run.received;
             std::ostringstream os;
-            os << Simulator::Now().GetNanoSeconds() << " n3 rx data";
+            os << Simulator::Now().GetNanoSeconds() << " n" << m_last << " rx data";
             m_run.trace.push_back(os.str());
         }
     }
 
     ChainRun m_run;
+    std::string m_last;
     Ptr<Socket> m_src;
     Ipv4Address m_dst;
 };
@@ -625,6 +698,123 @@ private:
         NS_TEST_EXPECT_MSG_EQ((info >> 6) & 7u, 4u, "relay 1's drained battery: level 4");
         NS_TEST_EXPECT_MSG_EQ(info & 0x3Fu, 0x3Fu, "relay 2 and the destination: no data, 7");
         NS_TEST_EXPECT_MSG_EQ(r.received, 1u, "delivered");
+    }
+};
+
+/// #107: every core::Config field is an attribute, with the core's default.
+class AttributesTestCase : public TestCase {
+public:
+    AttributesTestCase() : TestCase("attributes: every core::Config field, the core's defaults") {}
+
+private:
+    using Config = ::beeadhoc::core::Config;
+
+    /// Checks one field: the attribute's default equals the core's (as a
+    /// string, and exactly in the core's own type), and a value set comes
+    /// through; its name is ticked off.
+    template <typename Value, typename F>
+    void Check(const std::string& name, F Config::*field, const Value& initial, const Value& other,
+               F want) {
+        namespace bee = ns3::beeadhoc;
+        TypeId::AttributeInformation info;
+        NS_TEST_ASSERT_MSG_EQ(bee::RoutingProtocol::GetTypeId().LookupAttributeByName(name, &info),
+                              true, name << " is an attribute");
+        NS_TEST_EXPECT_MSG_EQ(info.initialValue->SerializeToString(info.checker),
+                              initial.SerializeToString(info.checker), name << "'s default");
+        Ptr<bee::RoutingProtocol> p = CreateObject<bee::RoutingProtocol>();
+        NS_TEST_EXPECT_MSG_EQ((p->CoreConfig().*field == Config{}.*field), true,
+                              name << ": the core's default, exactly");
+        NS_TEST_EXPECT_MSG_EQ((want != Config{}.*field), true, name << ": another value");
+        p->SetAttribute(name, other);
+        NS_TEST_EXPECT_MSG_EQ((p->CoreConfig().*field == want), true, name << " set");
+        Value back;
+        p->GetAttribute(name, back);
+        NS_TEST_EXPECT_MSG_EQ(back.SerializeToString(info.checker),
+                              other.SerializeToString(info.checker), name << " read back");
+        p->Dispose();
+        ++m_checked;
+    }
+    template <typename F> void Count(const std::string& name, F Config::*field, F other) {
+        Check(name, field, UintegerValue(Config{}.*field), UintegerValue(other), other);
+    }
+    void Seconds(const std::string& name, double Config::*field, double other) {
+        Check(name, field, TimeValue(ns3::Seconds(Config{}.*field)), TimeValue(ns3::Seconds(other)),
+              other);
+    }
+    void Switch(const std::string& name, bool Config::*field) {
+        Check(name, field, BooleanValue(Config{}.*field), BooleanValue(!(Config{}.*field)),
+              !(Config{}.*field));
+    }
+
+    void DoRun() override {
+        // One name per field: a field added to core::Config does not compile
+        // here until it is counted, and then needs its attribute.
+        [[maybe_unused]] const auto [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, q, r, s, t] =
+            Config{};
+        constexpr uint32_t kFields = 19;
+        Count("MaxDances", &Config::maxDances, 5);
+        Seconds("ForagerLifetime", &Config::foragerLifetime, 3.5);
+        Seconds("ForagerDanceTime", &Config::foragerDanceTime, 1.25);
+        Count("MaxHops", &Config::maxHops, 12);
+        Count("ScoutSeenListLength", &Config::scoutSeenListLength, std::size_t{40});
+        Count("ScoutRetransmitListLength", &Config::scoutRetransmitListLength, std::size_t{4});
+        Seconds("ScoutResendInterval", &Config::scoutResendInterval, 0.7);
+        Count("InitialScoutTtl", &Config::initialScoutTtl, uint8_t{10});
+        Count("MaxScoutTtl", &Config::maxScoutTtl, uint8_t{12});
+        Count("MaxRoundsAtMaxTtl", &Config::maxRoundsAtMaxTtl, 3);
+        Seconds("ScoutJitterMax", &Config::scoutJitterMax, 0.003);
+        Count("ForagerArraySize", &Config::foragerArraySize, std::size_t{8});
+        Switch("FullArrayRejectsNew", &Config::fullArrayRejectsNew);
+        Switch("PiggybackOnTcpAcksOnly", &Config::piggybackOnTcpAcksOnly);
+        Seconds("MaxAge", &Config::maxAge, 12.0);
+        Check("GarbageProbability", &Config::garbageProbability,
+              DoubleValue(Config{}.garbageProbability), DoubleValue(0.25), 0.25);
+        Count("SwarmSize", &Config::swarmSize, std::size_t{5});
+        Count("SwarmSizeOwn", &Config::swarmSizeOwn, std::size_t{3});
+        Count("MaxDestinations", &Config::maxDestinations, std::size_t{16});
+        NS_TEST_EXPECT_MSG_EQ(m_checked, kFields, "every field checked");
+    }
+
+    uint32_t m_checked = 0;
+};
+
+class ConfiguredRunTestCase : public TestCase {
+public:
+    ConfiguredRunTestCase()
+        : TestCase("attributes: the router and the decoders run with the values set (#107)") {}
+
+private:
+    void DoRun() override {
+        // The first scout, TTL 2, dies at node 2 and the ring's second finds
+        // the route 0.5 s later; with InitialScoutTtl 4 the first one does:
+        // one send by node 0 and one each by relays 1 and 2.
+        const ChainRun ring = Chain().Run(1, 1);
+        Chain wide;
+        wide.attributes = {{"InitialScoutTtl", Create<UintegerValue>(4)}};
+        const ChainRun once = wide.Run(1, 1);
+        NS_TEST_EXPECT_MSG_EQ(ring.received + once.received, 2u, "delivered either way");
+        NS_TEST_EXPECT_MSG_GT(ring.forward, 3u, "TTL 2: a second ring");
+        NS_TEST_EXPECT_MSG_EQ(once.forward, 3u, "TTL 4: one scout, two relays");
+
+        // MaxHops below the chain's 3 links: no route, no backward scout.
+        Chain narrow;
+        narrow.attributes = {{"MaxHops", Create<UintegerValue>(2)}};
+        const ChainRun none = narrow.Run(1, 1);
+        NS_TEST_EXPECT_MSG_EQ(none.backward, 0u, "MaxHops 2: 3 links are too many");
+        NS_TEST_EXPECT_MSG_EQ(none.received, 0u, "MaxHops 2: nothing delivered");
+
+        // 11 links, one past the default: scouts of 12 nodes and the data
+        // packet's trailer of 12 pass every node's decoder with MaxHops 11.
+        for (uint32_t maxHops : {10u, 11u}) {
+            Chain longChain;
+            longChain.nodeCount = 12;
+            longChain.attributes = {{"MaxHops", Create<UintegerValue>(maxHops)},
+                                    {"MaxScoutTtl", Create<UintegerValue>(11)},
+                                    {"InitialScoutTtl", Create<UintegerValue>(11)}};
+            const ChainRun r = longChain.Run(1, 1);
+            NS_TEST_EXPECT_MSG_EQ(r.received, maxHops - 10,
+                                  "MaxHops " << maxHops << " over 11 links");
+        }
     }
 };
 
@@ -743,10 +933,13 @@ public:
         }
         AddTestCase(new HeaderRoundtripTestCase, TestCase::Duration::QUICK);
         AddTestCase(new HeaderWriterPathTestCase, TestCase::Duration::QUICK);
+        AddTestCase(new HeaderCapsTestCase, TestCase::Duration::QUICK);
         AddTestCase(new HeaderFuzzTestCase, TestCase::Duration::QUICK);
         AddTestCase(new ChainDeliveryTestCase, TestCase::Duration::QUICK);
         AddTestCase(new SwarmTestCase, TestCase::Duration::QUICK);
         AddTestCase(new BatteryTestCase, TestCase::Duration::QUICK);
+        AddTestCase(new AttributesTestCase, TestCase::Duration::QUICK);
+        AddTestCase(new ConfiguredRunTestCase, TestCase::Duration::QUICK);
         AddTestCase(new ObserverTestCase, TestCase::Duration::QUICK);
         AddTestCase(new GuardsTestCase, TestCase::Duration::QUICK);
         AddTestCase(new DeterminismTestCase, TestCase::Duration::QUICK);

@@ -16,26 +16,30 @@ namespace beeadhoc {
 
 namespace {
 
-/// MaxScoutRouteNodes(), at compile time: it sizes the stack buffers below.
-constexpr std::size_t kMaxRouteNodes =
-    static_cast<std::size_t>(std::max(core::Config{}.maxHops, 1)) + 1;
-/// The longest scout a decoder accepts.
-constexpr std::size_t kMaxScoutSize = core::Scout::kFixedWireSize + 4 * kMaxRouteNodes;
-/// The longest swarm a decoder accepts: SWARMSIZE carried foragers, every
-/// route at the cap.
-constexpr std::size_t kMaxSwarmSize =
-    core::Swarm::kFixedWireSize + 4 * kMaxRouteNodes +
-    core::Config{}.swarmSize * (core::Swarm::kCargoFixedWireSize + 4 * kMaxRouteNodes);
-/// The most bytes a trailer can take: both routes at the cap.
-constexpr std::size_t kMaxTrailerSize = core::RouteTrailer::kFixedWireSize +
-                                        core::RouteTrailer::kPiggybackFixedWireSize +
-                                        8 * kMaxRouteNodes;
+/// The longest scout of a route of at most `nodes`.
+constexpr std::size_t ScoutSize(std::size_t nodes) {
+    return core::Scout::kFixedWireSize + 4 * nodes;
+}
+/// The longest swarm: `foragers` carried, every route of `nodes`.
+constexpr std::size_t SwarmSize(std::size_t nodes, std::size_t foragers) {
+    return core::Swarm::kFixedWireSize + 4 * nodes +
+           foragers * (core::Swarm::kCargoFixedWireSize + 4 * nodes);
+}
+/// The most bytes a trailer can take: both routes of `nodes`.
+constexpr std::size_t TrailerSize(std::size_t nodes) {
+    return core::RouteTrailer::kFixedWireSize + core::RouteTrailer::kPiggybackFixedWireSize +
+           8 * nodes;
+}
+
+// The stack buffers. A scout and a trailer fit at any MaxHops; a swarm at the
+// default configuration, and a longer one (a larger SwarmSize or MaxHops) goes
+// through a vector.
+constexpr std::size_t kScoutBuffer = ScoutSize(kRouteNodesLimit);
+constexpr std::size_t kTrailerBuffer = TrailerSize(kRouteNodesLimit);
+constexpr std::size_t kSwarmBuffer =
+    SwarmSize(MaxRouteNodes(core::Config{}), core::Config{}.swarmSize);
 
 }  // namespace
-
-std::size_t MaxScoutRouteNodes() {
-    return kMaxRouteNodes;
-}
 
 NS_OBJECT_ENSURE_REGISTERED(ScoutHeader);
 
@@ -62,7 +66,7 @@ void ScoutHeader::Serialize(Buffer::Iterator start) const {
 
 uint32_t ScoutHeader::Deserialize(Buffer::Iterator start) {
     constexpr auto kFixed = static_cast<uint32_t>(core::Scout::kFixedWireSize);
-    std::array<uint8_t, kMaxScoutSize> scratch;
+    std::array<uint8_t, kScoutBuffer> scratch;
     std::span<const uint8_t> bytes = ReadWireBytes(start, scratch, kFixed);
     auto n = static_cast<uint32_t>(bytes.size());
     if (n == kFixed) {
@@ -70,7 +74,7 @@ uint32_t ScoutHeader::Deserialize(Buffer::Iterator start) {
         const uint32_t count = bytes[kFixed - 2] | (uint32_t{bytes[kFixed - 1]} << 8);
         const uint32_t more = std::min(start.GetRemainingSize(), 4 * count);
         if (n + more > scratch.size()) {
-            // More nodes than the cap: decodeScout refuses it. Consume what
+            // More nodes than the limit: decodeScout refuses it. Consume what
             // the count announces, as for any scout.
             start.Next(more);
             m_valid = false;
@@ -81,7 +85,7 @@ uint32_t ScoutHeader::Deserialize(Buffer::Iterator start) {
             static_cast<uint32_t>(ReadWireBytes(start, std::span(scratch).subspan(n), more).size());
         bytes = std::span<const uint8_t>(scratch).first(n);
     }
-    const auto scout = core::decodeScout(bytes, MaxScoutRouteNodes());
+    const auto scout = core::decodeScout(bytes, kRouteNodesLimit);
     m_valid = scout.has_value();
     m_scout = scout.value_or(core::Scout{});
     return n;
@@ -103,32 +107,40 @@ Ptr<Packet> MakeScoutPacket(const core::Scout& scout) {
     return p;
 }
 
-std::optional<core::Scout> DecodeScoutPacket(Ptr<const Packet> p) {
+std::optional<core::Scout> DecodeScoutPacket(Ptr<const Packet> p, std::size_t maxRouteNodes) {
     // A longer payload is no scout decodeScout accepts: not copied.
-    if (!p || p->GetSize() == 0 || p->GetSize() > kMaxScoutSize) return std::nullopt;
-    std::array<uint8_t, kMaxScoutSize> scratch;
+    const std::size_t cap = std::min(maxRouteNodes, kRouteNodesLimit);
+    if (!p || p->GetSize() == 0 || p->GetSize() > ScoutSize(cap)) return std::nullopt;
+    std::array<uint8_t, kScoutBuffer> scratch;
     const uint32_t n = p->CopyData(scratch.data(), p->GetSize());
-    return core::decodeScout(std::span(scratch).first(n), MaxScoutRouteNodes());
+    return core::decodeScout(std::span(scratch).first(n), cap);
 }
 
 Ptr<Packet> MakeSwarmPacket(const core::Swarm& swarm) {
-    swarm::core::FixedWireWriter<kMaxSwarmSize> w;
+    swarm::core::FixedWireWriter<kSwarmBuffer> w;
     if (core::encodeSwarm(swarm, w) && w.ok())
         return Create<Packet>(w.bytes().data(), static_cast<uint32_t>(w.size()));
-    // Longer than any swarm the router builds (SWARMSIZE foragers, routes at
-    // the cap): the vector encoder, so the bytes stay the same.
+    // Longer than any swarm of the default configuration (SWARMSIZE foragers,
+    // routes at the cap): the vector encoder, so the bytes stay the same.
     const std::vector<uint8_t> bytes = core::encodeSwarm(swarm);
     if (bytes.empty()) return Create<Packet>();  // data() may be null
     return Create<Packet>(bytes.data(), static_cast<uint32_t>(bytes.size()));
 }
 
-std::optional<core::Swarm> DecodeSwarmPacket(Ptr<const Packet> p) {
+std::optional<core::Swarm> DecodeSwarmPacket(Ptr<const Packet> p, std::size_t maxRouteNodes,
+                                             std::size_t maxForagers) {
     // A longer payload is no swarm decodeSwarm accepts: not copied.
-    if (!p || p->GetSize() == 0 || p->GetSize() > kMaxSwarmSize) return std::nullopt;
-    std::array<uint8_t, kMaxSwarmSize> scratch;
-    const uint32_t n = p->CopyData(scratch.data(), p->GetSize());
-    return core::decodeSwarm(std::span(scratch).first(n), MaxScoutRouteNodes(),
-                             core::Config{}.swarmSize);
+    if (!p || p->GetSize() == 0 || p->GetSize() > SwarmSize(maxRouteNodes, maxForagers))
+        return std::nullopt;
+    const uint32_t size = p->GetSize();
+    if (size > kSwarmBuffer) {
+        std::vector<uint8_t> bytes(size);
+        p->CopyData(bytes.data(), size);
+        return core::decodeSwarm(bytes, maxRouteNodes, maxForagers);
+    }
+    std::array<uint8_t, kSwarmBuffer> scratch;
+    p->CopyData(scratch.data(), size);
+    return core::decodeSwarm(std::span(scratch).first(size), maxRouteNodes, maxForagers);
 }
 
 namespace {
@@ -140,8 +152,7 @@ constexpr uint32_t kUdpHeaderSize = 8;
 /// The trailer at the start of `bytes`: walks the layout
 /// (core/beeadhoc-trailer.h) to its end, each count bounded first, then
 /// decodes exactly those bytes.
-std::optional<RouteTrailerAt> TrailerIn(std::span<const uint8_t> bytes) {
-    const std::size_t cap = MaxScoutRouteNodes();
+std::optional<RouteTrailerAt> TrailerIn(std::span<const uint8_t> bytes, std::size_t cap) {
     auto count = [&bytes](std::size_t at) -> std::optional<std::size_t> {
         if (bytes.size() < at + 2) return std::nullopt;
         return std::size_t{bytes[at]} | (std::size_t{bytes[at + 1]} << 8);
@@ -191,9 +202,9 @@ void RouteTrailerHeader::Serialize(Buffer::Iterator start) const {
 }
 
 uint32_t RouteTrailerHeader::Deserialize(Buffer::Iterator start) {
-    std::array<uint8_t, kMaxTrailerSize> scratch;
-    const auto bytes = ReadWireBytes(start, scratch, kMaxTrailerSize);
-    const auto t = TrailerIn(bytes);
+    std::array<uint8_t, kTrailerBuffer> scratch;
+    const auto bytes = ReadWireBytes(start, scratch, kTrailerBuffer);
+    const auto t = TrailerIn(bytes, kRouteNodesLimit);
     m_valid = t.has_value();
     m_trailer = t ? t->trailer : core::RouteTrailer{};
     m_size = t ? t->size : static_cast<uint32_t>(bytes.size());
@@ -209,16 +220,18 @@ void RouteTrailerHeader::Print(std::ostream& os) const {
        << (m_trailer.piggyback ? " piggyback" : "");
 }
 
-std::optional<RouteTrailerAt> ReadRouteTrailer(Ptr<const Packet> p, uint8_t protocol) {
+std::optional<RouteTrailerAt> ReadRouteTrailer(Ptr<const Packet> p, uint8_t protocol,
+                                               std::size_t maxRouteNodes) {
     if (!p) return std::nullopt;
     // The trailer sits after the UDP header for UDP, at the front otherwise;
     // a UDP payload shorter than a UDP header has none.
     const uint32_t at = protocol == kUdp ? kUdpHeaderSize : 0;
     if (p->GetSize() < at) return std::nullopt;
-    std::array<uint8_t, kUdpHeaderSize + kMaxTrailerSize> scratch;
+    const std::size_t cap = std::min(maxRouteNodes, kRouteNodesLimit);
+    std::array<uint8_t, kUdpHeaderSize + kTrailerBuffer> scratch;
     const uint32_t n = p->CopyData(
-        scratch.data(), std::min(p->GetSize(), at + static_cast<uint32_t>(kMaxTrailerSize)));
-    return TrailerIn(std::span<const uint8_t>(scratch).subspan(at, n - at));
+        scratch.data(), std::min(p->GetSize(), at + static_cast<uint32_t>(TrailerSize(cap))));
+    return TrailerIn(std::span<const uint8_t>(scratch).subspan(at, n - at), cap);
 }
 
 Ptr<Packet> AddRouteTrailer(Ptr<const Packet> payload, uint8_t protocol,

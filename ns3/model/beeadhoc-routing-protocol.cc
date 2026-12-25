@@ -7,6 +7,7 @@
 
 #include "ns3/abort.h"
 #include "ns3/boolean.h"
+#include "ns3/double.h"
 #include "ns3/ipv4.h"
 #include "ns3/log.h"
 #include "ns3/loopback-net-device.h"
@@ -14,8 +15,13 @@
 #include "ns3/socket.h"
 #include "ns3/tcp-header.h"
 #include "ns3/udp-header.h"
+#include "ns3/uinteger.h"
 
 #include <algorithm>
+#include <cmath>
+#include <limits>
+#include <type_traits>
+#include <utility>
 
 namespace ns3 {
 namespace beeadhoc {
@@ -38,7 +44,47 @@ bool IsTcpAck(Ptr<const Packet> p, const Ipv4Header& header) {
            (tcp.GetFlags() & TcpHeader::ACK) != 0;
 }
 
+/// The attributes' defaults (#107): the core's, never typed here again.
+constexpr core::Config kDefaults{};
+
+/// A core time (seconds) as an ns3::Time and back. Through whole nanoseconds,
+/// so a decimal such as 0.01 s comes back as the very same double and the
+/// defaults run as core::Config's do.
+Time ToNs3Time(swarm::core::Time seconds) {
+    return NanoSeconds(std::llround(seconds * 1e9));
+}
+swarm::core::Time ToCoreTime(Time t) {
+    return static_cast<double>(t.GetNanoSeconds()) / 1e9;
+}
+
 }  // namespace
+
+template <auto Field, typename V> void RoutingProtocol::SetConfig(V value) {
+    auto& field = (*m_config).*Field;
+    if constexpr (std::is_same_v<V, Time>) {
+        field = ToCoreTime(value);
+    } else {
+        field = static_cast<std::remove_reference_t<decltype(field)>>(value);
+    }
+}
+
+template <auto Field, typename V> V RoutingProtocol::GetConfig() const {
+    if constexpr (std::is_same_v<V, Time>) {
+        return ToNs3Time((*m_config).*Field);
+    } else {
+        return static_cast<V>((*m_config).*Field);
+    }
+}
+
+template <typename Value, auto Field> Ptr<const AttributeAccessor> RoutingProtocol::Access() {
+    using V = std::remove_cvref_t<decltype(std::declval<const Value&>().Get())>;
+    return MakeAccessorHelper<Value>(&RoutingProtocol::SetConfig<Field, V>,
+                                     &RoutingProtocol::GetConfig<Field, V>);
+}
+
+bool RoutingProtocol::TcpAckForCore(Ptr<const Packet> p, const Ipv4Header& header) const {
+    return m_config->piggybackOnTcpAcksOnly && IsTcpAck(p, header);
+}
 
 bool RoutingProtocol::SubnetBroadcast(Ptr<Ipv4> ipv4, Ipv4Address dst) {
     if (m_broadcastsStale) {
@@ -70,20 +116,113 @@ TypeId RoutingProtocol::GetTypeId() {
             .SetParent<SwarmRoutingBase>()
             .SetGroupName("BeeAdHoc")
             .AddConstructor<RoutingProtocol>()
+            .AddAttribute("MaxDances",
+                          "MAX_DANCES: the rating of a direct neighbour's forager (PG 460 §14.3.2, "
+                          "Listing 13.15). Not a cap.",
+                          UintegerValue(kDefaults.maxDances),
+                          Access<UintegerValue, &core::Config::maxDances>(),
+                          MakeUintegerChecker<uint32_t>(0, std::numeric_limits<int>::max()))
+            .AddAttribute(
+                "ForagerLifetime",
+                "FORAGER_LIFETIME: an older forager is discarded unless it is the last one (PG 460 "
+                "§14.3.2, Listing 13.17).",
+                TimeValue(ToNs3Time(kDefaults.foragerLifetime)),
+                Access<TimeValue, &core::Config::foragerLifetime>(), MakeTimeChecker(Time(0)))
+            .AddAttribute("ForagerDanceTime",
+                          "FORAGER_DANCETIME: a younger forager with dances left is copied, not "
+                          "used up (PG 460 §14.3.2, Listing 13.17).",
+                          TimeValue(ToNs3Time(kDefaults.foragerDanceTime)),
+                          Access<TimeValue, &core::Config::foragerDanceTime>(),
+                          MakeTimeChecker(Time(0)))
+            .AddAttribute(
+                "MaxHops",
+                "MAXHOPS: the longest route, in links (PG 460 §12.1.2); also the decoders' route "
+                "cap, so set it alike on every node. Raise MaxScoutTtl with it: a scout finds no "
+                "route longer than its TTL.",
+                UintegerValue(kDefaults.maxHops), Access<UintegerValue, &core::Config::maxHops>(),
+                MakeUintegerChecker<uint32_t>(1, kMaxHopsLimit))
+            .AddAttribute("ScoutSeenListLength",
+                          "SCOUTLISTLENGTH: scouts remembered to drop repeats (PG 460 §14.3.2).",
+                          UintegerValue(kDefaults.scoutSeenListLength),
+                          Access<UintegerValue, &core::Config::scoutSeenListLength>(),
+                          MakeUintegerChecker<uint32_t>(1))
+            .AddAttribute(
+                "ScoutRetransmitListLength",
+                "RXMTLISTLENGTH: destinations searched for at once; a packet for a further one is "
+                "dropped (PG 460 §14.3.2).",
+                UintegerValue(kDefaults.scoutRetransmitListLength),
+                Access<UintegerValue, &core::Config::scoutRetransmitListLength>(),
+                MakeUintegerChecker<uint32_t>(1))
+            .AddAttribute(
+                "ScoutResendInterval",
+                "SCOUTRESENDRATE: the wait for a scout's return before the next is sent (PG 460 "
+                "§14.3.2).",
+                TimeValue(ToNs3Time(kDefaults.scoutResendInterval)),
+                Access<TimeValue, &core::Config::scoutResendInterval>(), MakeTimeChecker(Time(0)))
+            .AddAttribute("InitialScoutTtl", "The first scout's TTL; it doubles per resend (#5).",
+                          UintegerValue(kDefaults.initialScoutTtl),
+                          Access<UintegerValue, &core::Config::initialScoutTtl>(),
+                          MakeUintegerChecker<uint8_t>(1))
+            .AddAttribute("MaxScoutTtl", "The scout TTL's upper end (#5).",
+                          UintegerValue(kDefaults.maxScoutTtl),
+                          Access<UintegerValue, &core::Config::maxScoutTtl>(),
+                          MakeUintegerChecker<uint8_t>(1))
+            .AddAttribute("MaxRoundsAtMaxTtl",
+                          "Scouts sent at MaxScoutTtl before the held packets are dropped (#5).",
+                          UintegerValue(kDefaults.maxRoundsAtMaxTtl),
+                          Access<UintegerValue, &core::Config::maxRoundsAtMaxTtl>(),
+                          MakeUintegerChecker<uint32_t>(1, std::numeric_limits<int>::max()))
+            .AddAttribute("ScoutJitterMax", "A relayed scout waits U[0, this) (#13).",
+                          TimeValue(ToNs3Time(kDefaults.scoutJitterMax)),
+                          Access<TimeValue, &core::Config::scoutJitterMax>(),
+                          MakeTimeChecker(Time(0)))
+            .AddAttribute("ForagerArraySize",
+                          "ARRAYSIZE: foragers held per destination and type (#13).",
+                          UintegerValue(kDefaults.foragerArraySize),
+                          Access<UintegerValue, &core::Config::foragerArraySize>(),
+                          MakeUintegerChecker<uint32_t>(1))
             .AddAttribute("FullArrayRejectsNew",
                           "A full forager array rejects the incoming forager and keeps the "
                           "stored ones, as PG 460 Listing 13.16 (#294). On by default; off drops "
                           "the oldest.",
-                          BooleanValue(core::Config{}.fullArrayRejectsNew),
-                          MakeBooleanAccessor(&RoutingProtocol::m_fullArrayRejectsNew),
+                          BooleanValue(kDefaults.fullArrayRejectsNew),
+                          Access<BooleanValue, &core::Config::fullArrayRejectsNew>(),
                           MakeBooleanChecker())
             .AddAttribute("PiggybackOnTcpAcksOnly",
                           "A foreign forager rides home only on a TCP acknowledgement; under "
                           "UDP it waits for a swarm, as PG 460 §13.7.1 (#293). On by default; "
                           "off: on every data packet toward its owner.",
-                          BooleanValue(core::Config{}.piggybackOnTcpAcksOnly),
-                          MakeBooleanAccessor(&RoutingProtocol::m_piggybackOnTcpAcksOnly),
+                          BooleanValue(kDefaults.piggybackOnTcpAcksOnly),
+                          Access<BooleanValue, &core::Config::piggybackOnTcpAcksOnly>(),
                           MakeBooleanChecker())
+            .AddAttribute("MaxAge",
+                          "MAXAGE: a destination without traffic for longer is removed (#13).",
+                          TimeValue(ToNs3Time(kDefaults.maxAge)),
+                          Access<TimeValue, &core::Config::maxAge>(), MakeTimeChecker(Time(0)))
+            .AddAttribute("GarbageProbability",
+                          "GARBAGE_PROBAB: the chance that storing a forager collects (#13).",
+                          DoubleValue(kDefaults.garbageProbability),
+                          Access<DoubleValue, &core::Config::garbageProbability>(),
+                          MakeDoubleChecker<double>(0.0, 1.0))
+            .AddAttribute("SwarmSize",
+                          "SWARMSIZE: foragers per swarm; one leaves when more foreign foragers "
+                          "wait for a source (PG 460 §14.3.2, Listing 13.30). 0: no swarms. Also "
+                          "the decoder's cap, so set it alike on every node.",
+                          UintegerValue(kDefaults.swarmSize),
+                          Access<UintegerValue, &core::Config::swarmSize>(),
+                          MakeUintegerChecker<uint16_t>())
+            .AddAttribute("SwarmSizeOwn",
+                          "SWARMSIZE_OWN: ... and fewer own foragers than this lead to it (PG 460 "
+                          "§14.3.2, Listing 13.30).",
+                          UintegerValue(kDefaults.swarmSizeOwn),
+                          Access<UintegerValue, &core::Config::swarmSizeOwn>(),
+                          MakeUintegerChecker<uint32_t>())
+            .AddAttribute(
+                "MaxDestinations",
+                "Destinations held in the forager store, the least recently used evicted (#36).",
+                UintegerValue(kDefaults.maxDestinations),
+                Access<UintegerValue, &core::Config::maxDestinations>(),
+                MakeUintegerChecker<uint32_t>(1))
             .AddTraceSource("ScoutTx", "A scout this node sent (mode byte, broadcast, info).",
                             MakeTraceSourceAccessor(&RoutingProtocol::m_scoutTx),
                             "ns3::beeadhoc::RoutingProtocol::ScoutTxCallback")
@@ -95,7 +234,7 @@ TypeId RoutingProtocol::GetTypeId() {
     return tid;
 }
 
-RoutingProtocol::RoutingProtocol() = default;
+RoutingProtocol::RoutingProtocol() : m_config(std::make_unique<core::Config>()) {}
 
 RoutingProtocol::~RoutingProtocol() = default;
 
@@ -106,14 +245,13 @@ swarm::core::EnergySnapshot RoutingProtocol::EnergyPort::snapshot() const {
 void RoutingProtocol::DoInitialize() {
     // The interfaces are up by now (addresses are assigned before the
     // simulation starts), so the node's address is known. The protocol
-    // constants are core::Config's defaults, each sourced in docs/fidelity.md;
-    // the attributes' defaults are the same.
+    // constants are the attributes', whose defaults are core::Config's, each
+    // sourced in docs/fidelity.md.
     const swarm::core::NodeAddress self = ToNodeAddress(MainAddress());
-    core::Config config;
-    config.fullArrayRejectsNew = m_fullArrayRejectsNew;
-    config.piggybackOnTcpAcksOnly = m_piggybackOnTcpAcksOnly;
+    m_maxRouteNodes = MaxRouteNodes(*m_config);
+    m_maxSwarmForagers = m_config->swarmSize;
     m_router = std::make_unique<core::Router>(
-        self, config, m_clock, Rng(), Timers(), m_energy,
+        self, *m_config, m_clock, Rng(), Timers(), m_energy,
         [this](const core::ScoutDecision& d) {
             if (d.message) {
                 m_scoutTx(static_cast<uint8_t>(d.message->mode),
@@ -190,9 +328,8 @@ void RoutingProtocol::Resume(Ipv4Address dest) {
     // dropped.
     for (DeferredPacket& e : GetDeferredQueue()->Release(dest)) {
         if (!m_router) return;
-        const core::DataDecision d =
-            m_router->routeOutput(ToNodeAddress(dest), core::ForagerType::Energy,
-                                  m_piggybackOnTcpAcksOnly && IsTcpAck(e.packet, e.header));
+        const core::DataDecision d = m_router->routeOutput(
+            ToNodeAddress(dest), core::ForagerType::Energy, TcpAckForCore(e.packet, e.header));
         if (d.action == RouteAction::Unicast && !d.route.empty()) {
             SendData(e.packet, e.header, d.trailer, ToIpv4Address(d.route.front()), e.ucb);
         } else if (d.action == RouteAction::Queue) {
@@ -235,9 +372,8 @@ bool RoutingProtocol::RouteInput(Ptr<const Packet> p, const Ipv4Header& header,
         // TTL for a hop no radio carried: add it back (as the base does).
         Ipv4Header own = header;
         own.SetTtl(header.GetTtl() + 1);
-        const core::DataDecision d =
-            m_router->routeOutput(ToNodeAddress(dst), core::ForagerType::Energy,
-                                  m_piggybackOnTcpAcksOnly && IsTcpAck(p, header));
+        const core::DataDecision d = m_router->routeOutput(
+            ToNodeAddress(dst), core::ForagerType::Energy, TcpAckForCore(p, header));
         if (d.action == RouteAction::Unicast && !d.route.empty()) {
             SendData(p, own, d.trailer, ToIpv4Address(d.route.front()), ucb);
         } else if (d.action == RouteAction::Queue) {
@@ -248,7 +384,7 @@ bool RoutingProtocol::RouteInput(Ptr<const Packet> p, const Ipv4Header& header,
         return true;
     }
     // From a neighbour: the payload carries the trailer.
-    auto at = ReadRouteTrailer(p, header.GetProtocol());
+    auto at = ReadRouteTrailer(p, header.GetProtocol(), m_maxRouteNodes);
     if (!at) {
         NS_LOG_DEBUG("no valid BeeAdHoc route trailer on a data packet for " << dst);
         DropData(p, header, ecb);
@@ -287,14 +423,14 @@ void RoutingProtocol::RecvControl(Ptr<Packet> p, Ipv4Address from, Ipv4Address /
     uint8_t head[2] = {0, 0};
     if (p->GetSize() >= 2) p->CopyData(head, 2);
     if (head[1] == core::Swarm::kKind) {
-        if (const auto swarm = DecodeSwarmPacket(p)) {
+        if (const auto swarm = DecodeSwarmPacket(p, m_maxRouteNodes, m_maxSwarmForagers)) {
             m_router->onSwarm(*swarm, ToNodeAddress(from));
         } else {
             NS_LOG_DEBUG("dropped a malformed swarm from " << from);
         }
         return;
     }
-    const auto scout = DecodeScoutPacket(p);
+    const auto scout = DecodeScoutPacket(p, m_maxRouteNodes);
     if (!scout) {
         NS_LOG_DEBUG("dropped a malformed scout from " << from);
         return;

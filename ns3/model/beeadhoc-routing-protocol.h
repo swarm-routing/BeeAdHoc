@@ -42,16 +42,19 @@
 #ifndef BEEADHOC_ROUTING_PROTOCOL_H
 #define BEEADHOC_ROUTING_PROTOCOL_H
 
+#include "ns3/nstime.h"
 #include "ns3/swarm-ns3-ports.h"
 #include "ns3/swarm-routing-base.h"
 #include "ns3/traced-callback.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <vector>
 
 namespace beeadhoc::core {
 class Router;
+struct Config;
 struct RouteTrailer;
 }  // namespace beeadhoc::core
 
@@ -74,6 +77,11 @@ public:
     bool Searching(Ipv4Address dst) const;
     /// Foragers this node holds for `dst`, over the three types.
     uint32_t Foragers(Ipv4Address dst) const;
+    /// The core's configuration as the attributes set it (#107): one attribute
+    /// per core::Config field, its default core::Config's. The router and the
+    /// decoders' caps take it at DoInitialize, so set the attributes before
+    /// the simulation starts.
+    const core::Config& CoreConfig() const { return *m_config; }
 
     /// A scout this node sent: (core::ScoutMode as its wire byte, broadcast,
     /// the 24-bit info field it carries).
@@ -130,13 +138,22 @@ private:
     /// mutable reference; SwarmClock is stateless, so this one reads the same.
     SwarmClock m_clock;
     EnergyPort m_energy{*this};
-    /// Attribute FullArrayRejectsNew, written into the core's Config at
-    /// DoInitialize. Construction sets it from the attribute's default,
-    /// core::Config's (#294), so this initializer is never what runs.
-    bool m_fullArrayRejectsNew = true;
-    /// Attribute PiggybackOnTcpAcksOnly (#293), set the same way. When on,
-    /// RouteInput and Resume tell the core whether an own packet is a TCP ACK.
-    bool m_piggybackOnTcpAcksOnly = true;
+    /// The accessor of the attribute, of ns-3 value type `Value`, that is the
+    /// core::Config member `Field` points to; `V` is the type `Value` holds (a
+    /// core time in seconds is an ns3::Time).
+    template <typename Value, auto Field> static Ptr<const AttributeAccessor> Access();
+    template <auto Field, typename V> void SetConfig(V value);
+    template <auto Field, typename V> V GetConfig() const;
+    /// With piggybackOnTcpAcksOnly (#293), whether an own packet is a TCP ACK,
+    /// which the core cannot see; else false, unread.
+    bool TcpAckForCore(Ptr<const Packet> p, const Ipv4Header& header) const;
+
+    /// Behind a pointer: core/'s headers are not installed with this one.
+    std::unique_ptr<core::Config> m_config;
+    /// The decoders' caps, from the configuration the router was built with:
+    /// MaxHops + 1 nodes per route, SWARMSIZE foragers per swarm.
+    std::size_t m_maxRouteNodes = 0;
+    std::size_t m_maxSwarmForagers = 0;
     std::unique_ptr<core::Router> m_router;
     /// Every interface address's broadcast address, sorted (#55): read per
     /// data packet, rebuilt only after the node's addresses change.
