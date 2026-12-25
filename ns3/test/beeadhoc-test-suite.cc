@@ -36,6 +36,7 @@
 #include "ns3/simulator.h"
 #include "ns3/socket.h"
 #include "ns3/swarm-core-module.h"
+#include "ns3/tcp-header.h"
 #include "ns3/test.h"
 #include "ns3/udp-header.h"
 #include "ns3/udp-socket-factory.h"
@@ -480,6 +481,7 @@ struct ChainRun {
     uint32_t foragers3 = 0;  ///< node 3's (foreign) foragers for node 0 after the run
     uint32_t swarms = 0;     ///< swarms sent or relayed
     uint32_t swarmForagers = 0;
+    int ackPiggybacks = -1;  ///< the late ACK's piggybacked foragers; -1: not sent
     // The base's trace sources, when the run connected them (#54).
     uint32_t controlTx = 0;
     uint32_t controlRx = 0;
@@ -494,6 +496,9 @@ public:
     uint32_t nodeCount = 4;  ///< the last one is the destination
     /// Set on every node's protocol through BeeAdHocHelper::Set.
     std::vector<std::pair<std::string, Ptr<const AttributeValue>>> attributes;
+    /// Just before the end: flip PiggybackOnTcpAcksOnly at the destination,
+    /// then have it originate one TCP ACK to node 0 (ChainRun::ackPiggybacks).
+    bool lateSwitch = false;
 
     /// `drainRelay`: give node 1 a 10 J battery drained at 8 J/s until
     /// t = 0.85 s (the source's first update, at 0.1 s, starts the draw), so
@@ -583,6 +588,9 @@ public:
         for (uint32_t k = 0; k < packets; ++k) {
             Simulator::Schedule(Seconds(1.0 + 0.5 * k), &Chain::Send, this);
         }
+        if (lateSwitch)
+            Simulator::Schedule(Seconds(1.9 + 0.5 * packets), &Chain::SwitchThenAck, this,
+                                nodes.Get(last), ifs.GetAddress(0));
         Simulator::Stop(Seconds(2.0 + 0.5 * packets));
         Simulator::Run();
         m_run.queue0 = Proto(nodes.Get(0))->GetDeferredQueue()->Stats();
@@ -630,6 +638,30 @@ private:
     void Send() {
         ++m_run.sent;
         m_src->SendTo(Create<Packet>(64), 0, InetSocketAddress(m_dst, kDataPort));
+    }
+    void SwitchThenAck(Ptr<Node> node, Ipv4Address to) {
+        Ptr<ns3::beeadhoc::RoutingProtocol> p = Proto(node);
+        BooleanValue on;
+        p->GetAttribute("PiggybackOnTcpAcksOnly", on);
+        p->SetAttribute("PiggybackOnTcpAcksOnly", BooleanValue(!on.Get()));
+        TcpHeader tcp;
+        tcp.SetFlags(TcpHeader::ACK);
+        Ptr<Packet> ack = Create<Packet>();
+        ack->AddHeader(tcp);
+        Ipv4Header h;
+        h.SetSource(m_dst);
+        h.SetDestination(to);
+        h.SetProtocol(6);
+        h.SetTtl(64);
+        // As RouteOutput hands it back: through the loopback device.
+        p->RouteInput(
+            ack, h, node->GetObject<Ipv4>()->GetNetDevice(0), MakeCallback(&Chain::AckSent, this),
+            Ipv4RoutingProtocol::MulticastForwardCallback(),
+            Ipv4RoutingProtocol::LocalDeliverCallback(), Ipv4RoutingProtocol::ErrorCallback());
+    }
+    void AckSent(Ptr<Ipv4Route>, Ptr<const Packet> p, const Ipv4Header&) {
+        const auto read = ReadTrailer(p, 6);
+        m_run.ackPiggybacks = read && read->trailer.piggyback ? 1 : 0;
     }
     void Receive(Ptr<Socket> s) {
         while (Ptr<Packet> p = s->Recv()) {
@@ -832,6 +864,29 @@ private:
     }
 };
 
+/// The attributes are read once: a write after the start leaves the adapter's
+/// TCP-ACK gate as the router's configuration has it (review of #383).
+class LateWriteTestCase : public TestCase {
+public:
+    LateWriteTestCase()
+        : TestCase("attributes: a write after the start does not part adapter and router") {}
+
+private:
+    void DoRun() override {
+        // Node 3 holds a foreign forager per packet delivered. Under either
+        // initial value its ACK carries one home, and still does once the
+        // attribute has changed: with the switch on, only because the adapter
+        // still reports the ACK to the router.
+        for (const bool initial : {true, false}) {
+            Chain chain;
+            chain.attributes = {{"PiggybackOnTcpAcksOnly", Create<BooleanValue>(initial)}};
+            chain.lateSwitch = true;
+            NS_TEST_EXPECT_MSG_EQ(chain.Run(1, 10).ackPiggybacks, 1,
+                                  "started " << (initial ? "on" : "off"));
+        }
+    }
+};
+
 class ObserverTestCase : public TestCase {
 public:
     ObserverTestCase()
@@ -954,6 +1009,7 @@ public:
         AddTestCase(new BatteryTestCase, TestCase::Duration::QUICK);
         AddTestCase(new AttributesTestCase, TestCase::Duration::QUICK);
         AddTestCase(new ConfiguredRunTestCase, TestCase::Duration::QUICK);
+        AddTestCase(new LateWriteTestCase, TestCase::Duration::QUICK);
         AddTestCase(new ObserverTestCase, TestCase::Duration::QUICK);
         AddTestCase(new GuardsTestCase, TestCase::Duration::QUICK);
         AddTestCase(new DeterminismTestCase, TestCase::Duration::QUICK);
