@@ -45,6 +45,7 @@ void TestSwarmFuzz(Checker& c);
 void TestSwarmTrigger(Checker& c);
 void TestSwarmReceive(Checker& c);
 void TestLinkFailure(Checker& c);
+void TestLifecycle(Checker& c);
 void TestObserverEvents(Checker& c);
 void TestObserverReadOnly(Checker& c);
 void TestObserverStore(Checker& c);

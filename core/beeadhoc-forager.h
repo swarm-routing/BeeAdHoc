@@ -96,6 +96,10 @@ public:
     /// than MAXAGE ([PG460] §13.3, Listing 13.14).
     void collect(Time now);
 
+    /// Forgets every destination and forager, each reported as removed: the
+    /// store as freshly constructed (#99).
+    void clear();
+
     std::size_t destinations() const { return entries_.size(); }
     std::size_t size(NodeAddress dest, ForagerType type) const;
     /// The own (`own` true) or foreign foragers of the type for `dest`.

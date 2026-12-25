@@ -41,6 +41,7 @@ beeadhoc-forager.h | beeadhoc::core::ForagerStore | std::optional<Forager> take(
 beeadhoc-forager.h | beeadhoc::core::ForagerStore | std::optional<Forager> takeForeign(NodeAddress dest, ForagerType type, Time now);
 beeadhoc-forager.h | beeadhoc::core::ForagerStore | std::size_t eraseFirstHop(NodeAddress neighbor);
 beeadhoc-forager.h | beeadhoc::core::ForagerStore | void collect(Time now);
+beeadhoc-forager.h | beeadhoc::core::ForagerStore | void clear();
 beeadhoc-forager.h | beeadhoc::core::ForagerStore | std::size_t destinations() const;
 beeadhoc-forager.h | beeadhoc::core::ForagerStore | std::size_t size(NodeAddress dest, ForagerType type) const;
 beeadhoc-forager.h | beeadhoc::core::ForagerStore | std::size_t count(NodeAddress dest, ForagerType type, bool own) const;
@@ -65,6 +66,8 @@ beeadhoc-router.h | beeadhoc::core::Router | Router& operator=(const Router&) = 
 beeadhoc-router.h | beeadhoc::core::Router | DataDecision routeOutput(NodeAddress dest, ForagerType type, bool tcpAck = false);
 beeadhoc-router.h | beeadhoc::core::Router | NodeAddress forwardData(RouteTrailer& trailer);
 beeadhoc-router.h | beeadhoc::core::Router | void deliverData(const RouteTrailer& trailer, ForagerType type);
+beeadhoc-router.h | beeadhoc::core::Router | void clear();
+beeadhoc-router.h | beeadhoc::core::Router | void start();
 beeadhoc-router.h | beeadhoc::core::Router | void setSwarmSink(SwarmSink sink);
 beeadhoc-router.h | beeadhoc::core::Router | void onSwarm(const Swarm& swarm, NodeAddress from);
 beeadhoc-router.h | beeadhoc::core::Router | std::size_t onLinkFailure(NodeAddress neighbor);
