@@ -299,6 +299,26 @@ void TestLifecycle(Checker& c) {
         net.at(1).onScout(s, 0);
         net.clock().runUntil(2.0);
         c.check(net.broadcasts(1) == 1, "the seen list starts empty, and works");
+        // Down and up again within the jitter: the old timer runs in the new
+        // life. A plain up/down flag would let it send.
+        s.id = 2;
+        net.at(1).onScout(s, 0);
+        net.at(1).clear();
+        net.at(1).start();
+        net.clock().runUntil(3.0);
+        c.check(net.broadcasts(1) == 1, "a relay from before the restart is not sent after it");
+        s.id = 3;
+        net.at(1).onScout(s, 0);
+        net.clock().runUntil(4.0);
+        c.check(net.broadcasts(1) == 2, "a scout after the restart is relayed once");
+    }
+    {
+        // One collector chain per life: the old one ends at its next run.
+        Network net(1, config, 8);
+        net.at(0).clear();
+        net.at(0).start();
+        net.clock().runUntil(3.5 * config.maxAge);
+        c.check(net.clock().scheduled() == 1, "one MAXAGE collector after a quick restart");
     }
     for (const bool restarted : {true, false}) {
         // The collector alone (no collection on a put) after a clear().
