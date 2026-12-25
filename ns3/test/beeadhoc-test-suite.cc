@@ -325,7 +325,8 @@ private:
                 Scout s = SampleScout();
                 s.route = route;
                 const auto scout = bee::DecodeScoutPacket(bee::MakeScoutPacket(s), cap);
-                NS_TEST_EXPECT_MSG_EQ((scout.has_value() && *scout == s), fits, "scout");
+                NS_TEST_EXPECT_MSG_EQ(scout.has_value(), fits, "scout: accepted up to the cap");
+                if (scout) NS_TEST_EXPECT_MSG_EQ((*scout == s), true, "the same scout");
                 core::RouteTrailer t;
                 t.route = route;
                 t.piggyback = core::RouteTrailer::Piggyback{route, 7};
@@ -333,7 +334,8 @@ private:
                 datagram->AddHeader(UdpHeader());
                 const auto read =
                     bee::ReadRouteTrailer(bee::AddRouteTrailer(datagram, 17, t), 17, cap);
-                NS_TEST_EXPECT_MSG_EQ((read.has_value() && read->trailer == t), fits, "trailer");
+                NS_TEST_EXPECT_MSG_EQ(read.has_value(), fits, "trailer: accepted up to the cap");
+                if (read) NS_TEST_EXPECT_MSG_EQ((read->trailer == t), true, "the same trailer");
                 // More foragers than SWARMSIZE's default: past the stack buffer.
                 core::Swarm sw;
                 sw.source = 4;
@@ -342,7 +344,12 @@ private:
                 sw.foragers.assign(30, core::Swarm::Cargo{route, 7});
                 Ptr<Packet> sp = bee::MakeSwarmPacket(sw);
                 const auto swarm = bee::DecodeSwarmPacket(sp, cap, 30);
-                NS_TEST_EXPECT_MSG_EQ((swarm.has_value() && *swarm == sw), fits, "swarm");
+                NS_TEST_EXPECT_MSG_EQ(swarm.has_value(), fits, "swarm: accepted up to the cap");
+                if (swarm) NS_TEST_EXPECT_MSG_EQ((*swarm == sw), true, "the same swarm");
+                config.swarmSize = 30;
+                if (fits)
+                    NS_TEST_EXPECT_MSG_EQ(sp->GetSize(), bee::MaxSwarmSize(config),
+                                          "MaxSwarmSize is this swarm's size");
                 NS_TEST_EXPECT_MSG_EQ(bee::DecodeSwarmPacket(sp, cap, 29).has_value(), false,
                                       "a swarm past SwarmSize");
             }
@@ -773,6 +780,13 @@ private:
         Count("SwarmSizeOwn", &Config::swarmSizeOwn, std::size_t{3});
         Count("MaxDestinations", &Config::maxDestinations, std::size_t{16});
         NS_TEST_EXPECT_MSG_EQ(m_checked, kFields, "every field checked");
+        // The largest time survives the core's double seconds.
+        Ptr<ns3::beeadhoc::RoutingProtocol> p = CreateObject<ns3::beeadhoc::RoutingProtocol>();
+        p->SetAttribute("MaxAge", TimeValue(Time::Max()));
+        TimeValue largest;
+        p->GetAttribute("MaxAge", largest);
+        NS_TEST_EXPECT_MSG_EQ(largest.Get(), Time::Max(), "read back as the largest, not negative");
+        p->Dispose();
     }
 
     uint32_t m_checked = 0;

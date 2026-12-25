@@ -28,7 +28,9 @@ Config::SetDefault("ns3::beeadhoc::RoutingProtocol::ScoutJitterMax", TimeValue(M
 
 `MaxHops` and `SwarmSize` are also the caps a node's decoders apply, so give
 every node the same value. A scout finds no route longer than its TTL: raise
-`MaxScoutTtl` together with `MaxHops`.
+`MaxScoutTtl` together with `MaxHops`. The longest swarm the two caps allow must
+fit in one UDP datagram (65507 bytes; at `MaxHops` 10, a `SwarmSize` of at most
+1308), or the run stops at its start with a message.
 
 Without ns-3, set the field of the `Config` given to `core::Router`.
 

@@ -36,8 +36,7 @@ constexpr std::size_t TrailerSize(std::size_t nodes) {
 // through a vector.
 constexpr std::size_t kScoutBuffer = ScoutSize(kRouteNodesLimit);
 constexpr std::size_t kTrailerBuffer = TrailerSize(kRouteNodesLimit);
-constexpr std::size_t kSwarmBuffer =
-    SwarmSize(MaxRouteNodes(core::Config{}), core::Config{}.swarmSize);
+constexpr std::size_t kSwarmBuffer = MaxSwarmSize(core::Config{});
 
 }  // namespace
 

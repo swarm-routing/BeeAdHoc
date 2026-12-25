@@ -150,10 +150,12 @@ private:
 
     /// Behind a pointer: core/'s headers are not installed with this one.
     std::unique_ptr<core::Config> m_config;
-    /// The decoders' caps, from the configuration the router was built with:
-    /// MaxHops + 1 nodes per route, SWARMSIZE foragers per swarm.
+    /// From the configuration the router was built with, so a later attribute
+    /// change cannot part the adapter from it: the decoders' caps (MaxHops + 1
+    /// nodes per route, SWARMSIZE foragers per swarm) and TcpAckForCore's gate.
     std::size_t m_maxRouteNodes = 0;
     std::size_t m_maxSwarmForagers = 0;
+    bool m_piggybackOnTcpAcksOnly = true;
     std::unique_ptr<core::Router> m_router;
     /// Every interface address's broadcast address, sorted (#55): read per
     /// data packet, rebuilt only after the node's addresses change.

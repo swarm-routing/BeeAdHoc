@@ -63,6 +63,14 @@ constexpr std::size_t MaxRouteNodes(const core::Config& config) {
     return static_cast<std::size_t>(std::max(config.maxHops, 1)) + 1;
 }
 
+/// The encoded size of the longest swarm under `config`: SWARMSIZE foragers,
+/// every route at the cap.
+constexpr std::size_t MaxSwarmSize(const core::Config& config) {
+    const std::size_t route = 4 * MaxRouteNodes(config);
+    return core::Swarm::kFixedWireSize + route +
+           config.swarmSize * (core::Swarm::kCargoFixedWireSize + route);
+}
+
 class ScoutHeader : public Header {
 public:
     ScoutHeader() = default;

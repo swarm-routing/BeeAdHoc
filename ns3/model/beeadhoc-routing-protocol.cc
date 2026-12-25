@@ -33,6 +33,8 @@ namespace {
 
 constexpr uint8_t kUdpProtocol = 17;
 constexpr uint8_t kTcpProtocol = 6;
+/// The most a UDP datagram carries over IPv4: 65535 - 20 - 8 bytes.
+constexpr std::size_t kMaxUdpPayload = 65507;
 using swarm::core::RouteAction;
 
 /// A TCP segment with ACK set (#293): `p` is an own packet before its trailer,
@@ -49,9 +51,12 @@ constexpr core::Config kDefaults{};
 
 /// A core time (seconds) as an ns3::Time and back. Through whole nanoseconds,
 /// so a decimal such as 0.01 s comes back as the very same double and the
-/// defaults run as core::Config's do.
+/// defaults run as core::Config's do. A time near the largest ns3::Time rounds
+/// up to 2^63 ns as a double, which no int64 holds: it reads back as the largest.
 Time ToNs3Time(swarm::core::Time seconds) {
-    return NanoSeconds(std::llround(seconds * 1e9));
+    const double ns = seconds * 1e9;
+    if (ns >= 0x1p63) return NanoSeconds(std::numeric_limits<int64_t>::max());
+    return NanoSeconds(std::llround(ns));
 }
 swarm::core::Time ToCoreTime(Time t) {
     return static_cast<double>(t.GetNanoSeconds()) / 1e9;
@@ -83,7 +88,7 @@ template <typename Value, auto Field> Ptr<const AttributeAccessor> RoutingProtoc
 }
 
 bool RoutingProtocol::TcpAckForCore(Ptr<const Packet> p, const Ipv4Header& header) const {
-    return m_config->piggybackOnTcpAcksOnly && IsTcpAck(p, header);
+    return m_piggybackOnTcpAcksOnly && IsTcpAck(p, header);
 }
 
 bool RoutingProtocol::SubnetBroadcast(Ptr<Ipv4> ipv4, Ipv4Address dst) {
@@ -250,6 +255,12 @@ void RoutingProtocol::DoInitialize() {
     const swarm::core::NodeAddress self = ToNodeAddress(MainAddress());
     m_maxRouteNodes = MaxRouteNodes(*m_config);
     m_maxSwarmForagers = m_config->swarmSize;
+    m_piggybackOnTcpAcksOnly = m_config->piggybackOnTcpAcksOnly;
+    // A longer swarm could not be sent, and its foragers would be lost.
+    NS_ABORT_MSG_IF(MaxSwarmSize(*m_config) > kMaxUdpPayload,
+                    "SwarmSize " << m_config->swarmSize << " with MaxHops " << m_config->maxHops
+                                 << " allows a swarm of " << MaxSwarmSize(*m_config)
+                                 << " bytes; one UDP datagram carries " << kMaxUdpPayload);
     m_router = std::make_unique<core::Router>(
         self, *m_config, m_clock, Rng(), Timers(), m_energy,
         [this](const core::ScoutDecision& d) {
