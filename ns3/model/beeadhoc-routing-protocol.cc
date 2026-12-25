@@ -219,8 +219,9 @@ bool RoutingProtocol::RouteInput(Ptr<const Packet> p, const Ipv4Header& header,
                   udp.GetSourcePort() == kBeeAdHocPort && udp.GetDestinationPort() == kBeeAdHocPort;
     }
     // Control packets, broadcast (limited or subnet-directed) and multicast
-    // are the base's: only unicast data carries a trailer.
-    if (!m_router || !ipv4 || control || dst.IsBroadcast() || dst.IsMulticast() ||
+    // are the base's: only unicast data carries a trailer. So is everything
+    // while the node is down (#99): the base refuses it.
+    if (!m_router || IsDown() || !ipv4 || control || dst.IsBroadcast() || dst.IsMulticast() ||
         SubnetBroadcast(ipv4, dst)) {
         return SwarmRoutingBase::RouteInput(p, header, idev, ucb, mcb, lcb, ecb);
     }
@@ -279,6 +280,18 @@ bool RoutingProtocol::RouteInput(Ptr<const Packet> p, const Ipv4Header& header,
 
 void RoutingProtocol::OnLinkFailure(Ipv4Address neighbor) {
     if (m_router) m_router->onLinkFailure(ToNodeAddress(neighbor));
+}
+
+void RoutingProtocol::DoNodeShutdown() {
+    if (m_router) m_router->clear();
+}
+
+void RoutingProtocol::DoNodeCrash() {
+    if (m_router) m_router->clear();
+}
+
+void RoutingProtocol::DoNodeStart() {
+    if (m_router) m_router->start();
 }
 
 void RoutingProtocol::RecvControl(Ptr<Packet> p, Ipv4Address from, Ipv4Address /*receiver*/) {

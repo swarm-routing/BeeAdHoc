@@ -11,7 +11,7 @@ namespace beeadhoc::core::test {
 
 namespace {
 
-constexpr std::array<NamedTest, 36> kTests{{
+constexpr std::array<NamedTest, 37> kTests{{
     {"scout: wire roundtrip", TestScoutRoundtrip},
     {"scout: the decoder fails closed", TestScoutFailsClosed},
     {"scout: seeded fuzz (fails or round-trips to itself)", TestScoutFuzz},
@@ -45,6 +45,7 @@ constexpr std::array<NamedTest, 36> kTests{{
     {"swarm: Listing 13.30's trigger, reversed routes home (§13.7.3)", TestSwarmTrigger},
     {"swarm: unpacked at home, relayed only on its route", TestSwarmReceive},
     {"link failure: the foragers over the failed link go", TestLinkFailure},
+    {"lifecycle: clear() forgets, start() runs again (#99)", TestLifecycle},
     {"observer: every callback, kinds, bytes, footprint", TestObserverEvents},
     {"observer: decisions and trace identical with and without", TestObserverReadOnly},
     {"observer: store removals (array cap, LRU, MAXAGE, use)", TestObserverStore},

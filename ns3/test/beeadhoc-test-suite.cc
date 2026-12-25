@@ -16,6 +16,8 @@
 //   foreign foragers sends a swarm home;
 // - the battery port: a relay draining an ns-3 energy source shows up, through
 //   the EnergyMetricHook, as its 3-bit level in the returned scout's info;
+// - the node lifecycle (#99): a relay crashed or shut down and restarted keeps no
+//   route, and delivery recovers;
 // - determinism: the same seed gives the same scout and delivery trace,
 //   another seed another (org rule 5).
 // Through the include path (core/, resolved past the contrib link), not
@@ -395,6 +397,8 @@ private:
 // --- the adapter on a chain ------------------------------------------------------
 
 constexpr uint16_t kDataPort = 9;
+/// Node 1's packets in a lifecycle run; node 0's are 64 bytes.
+constexpr uint32_t kRelayBytes = 65;
 
 /// What one chain run observed.
 struct ChainRun {
@@ -405,9 +409,11 @@ struct ChainRun {
     uint64_t forward = 0;   ///< forward scouts sent (source and relays)
     uint64_t backward = 0;  ///< backward scouts sent (each hop back)
     DeferredQueueStats queue0;
-    uint32_t foragers0 = 0;  ///< node 0's foragers for node 3 after the run
-    uint32_t foragers3 = 0;  ///< node 3's (foreign) foragers for node 0 after the run
-    uint32_t swarms = 0;     ///< swarms sent or relayed
+    uint32_t foragers0 = 0;               ///< node 0's foragers for node 3 after the run
+    uint32_t foragers3 = 0;               ///< node 3's (foreign) foragers for node 0 after the run
+    std::vector<uint32_t> relayForagers;  ///< node 1's, before and after each operation
+    std::vector<Time> sourceRx, relayRx;  ///< deliveries of node 0's and node 1's packets
+    uint32_t swarms = 0;                  ///< swarms sent or relayed
     uint32_t swarmForagers = 0;
     // The base's trace sources, when the run connected them (#54).
     uint32_t controlTx = 0;
@@ -420,6 +426,10 @@ struct ChainRun {
 
 class Chain {
 public:
+    /// Node 1 also sends to the destination, and takes these operations at
+    /// these times (#99).
+    std::vector<std::pair<Time, SwarmLifecycleOp>> lifecycle;
+
     /// `drainRelay`: give node 1 a 10 J battery drained at 8 J/s until
     /// t = 0.85 s (the source's first update, at 0.1 s, starts the draw), so
     /// 4 J, 40 %, is left when the first scout passes at t = 1 s.
@@ -504,6 +514,16 @@ public:
         for (uint32_t k = 0; k < packets; ++k) {
             Simulator::Schedule(Seconds(1.0 + 0.5 * k), &Chain::Send, this);
         }
+        if (!lifecycle.empty()) {
+            m_relay = Socket::CreateSocket(nodes.Get(1), UdpSocketFactory::GetTypeId());
+            for (uint32_t k = 0; k < packets; ++k)
+                Simulator::Schedule(Seconds(1.2 + 0.5 * k), &Chain::RelaySend, this);
+            for (const auto& [at, op] : lifecycle) {
+                Simulator::Schedule(at, &Chain::NoteRelay, this, nodes.Get(1));
+                SwarmLifecycleHelper().Schedule(at, nodes.Get(1), op);
+                Simulator::Schedule(at, &Chain::NoteRelay, this, nodes.Get(1));
+            }
+        }
         Simulator::Stop(Seconds(2.0 + 0.5 * packets));
         Simulator::Run();
         m_run.queue0 = Proto(nodes.Get(0))->GetDeferredQueue()->Stats();
@@ -514,6 +534,7 @@ public:
             Proto(nodes.Get(0))->KindName(static_cast<uint8_t>(ScoutMode::Backward));
         m_run.kindSwarm = Proto(nodes.Get(0))->KindName(::beeadhoc::core::kSwarmKind);
         m_src = nullptr;
+        m_relay = nullptr;
         Simulator::Destroy();
         return m_run;
     }
@@ -552,9 +573,17 @@ private:
         ++m_run.sent;
         m_src->SendTo(Create<Packet>(64), 0, InetSocketAddress(m_dst, kDataPort));
     }
+    void RelaySend() {
+        m_relay->SendTo(Create<Packet>(kRelayBytes), 0, InetSocketAddress(m_dst, kDataPort));
+    }
+    void NoteRelay(Ptr<Node> relay) {
+        m_run.relayForagers.push_back(Proto(relay)->Foragers(m_dst));
+    }
     void Receive(Ptr<Socket> s) {
         while (Ptr<Packet> p = s->Recv()) {
             ++m_run.received;
+            (p->GetSize() == kRelayBytes ? m_run.relayRx : m_run.sourceRx)
+                .push_back(Simulator::Now());
             std::ostringstream os;
             os << Simulator::Now().GetNanoSeconds() << " n3 rx data";
             m_run.trace.push_back(os.str());
@@ -563,6 +592,7 @@ private:
 
     ChainRun m_run;
     Ptr<Socket> m_src;
+    Ptr<Socket> m_relay;
     Ipv4Address m_dst;
 };
 
@@ -718,6 +748,44 @@ private:
     uint32_t m_errors = 0;
 };
 
+/// #99: a relay goes down and comes back; it is also a source, so it holds
+/// foragers of its own when it does.
+class LifecycleTestCase : public TestCase {
+public:
+    LifecycleTestCase()
+        : TestCase("lifecycle: a relay down and up again; no stale route, delivery recovers") {}
+
+private:
+    void DoRun() override {
+        const Time down = Seconds(5.1);
+        const Time up = Seconds(9.1);
+        for (const SwarmLifecycleOp op : {SwarmLifecycleOp::Crash, SwarmLifecycleOp::Shutdown}) {
+            Chain chain;
+            chain.lifecycle = {{down, op}, {up, SwarmLifecycleOp::Start}};
+            const ChainRun r = chain.Run(1, 30);  // to 17 s
+            NS_TEST_ASSERT_MSG_EQ(r.relayForagers.size(), 4u, "two operations");
+            NS_TEST_EXPECT_MSG_GT(r.relayForagers[0], 0u, "node 1 held routes");
+            NS_TEST_EXPECT_MSG_EQ(r.relayForagers[1], 0u, "none once it is down");
+            NS_TEST_EXPECT_MSG_EQ(r.relayForagers[2], 0u, "none learnt while down");
+            NS_TEST_EXPECT_MSG_EQ(r.relayForagers[3], 0u, "none when it is back");
+            for (const auto& rx : {r.sourceRx, r.relayRx}) {
+                uint32_t before = 0;
+                uint32_t between = 0;
+                uint32_t after = 0;
+                for (const Time& t : rx)
+                    ++(t < down ? before : t < up ? between : after);
+                NS_TEST_EXPECT_MSG_GT(before, 0u, "delivered before");
+                NS_TEST_EXPECT_MSG_EQ(between, 0u, "nothing passes a node that is down");
+                NS_TEST_EXPECT_MSG_GT(after, 10u, "delivered again: 14 or more are sent after");
+            }
+            Chain again;
+            again.lifecycle = chain.lifecycle;
+            NS_TEST_EXPECT_MSG_EQ((again.Run(1, 30).trace == r.trace), true,
+                                  "same seed and schedule: identical");
+        }
+    }
+};
+
 class DeterminismTestCase : public TestCase {
 public:
     DeterminismTestCase() : TestCase("determinism: same seed same trace, another seed another") {}
@@ -749,6 +817,7 @@ public:
         AddTestCase(new BatteryTestCase, TestCase::Duration::QUICK);
         AddTestCase(new ObserverTestCase, TestCase::Duration::QUICK);
         AddTestCase(new GuardsTestCase, TestCase::Duration::QUICK);
+        AddTestCase(new LifecycleTestCase, TestCase::Duration::QUICK);
         AddTestCase(new DeterminismTestCase, TestCase::Duration::QUICK);
     }
 };

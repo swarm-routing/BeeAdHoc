@@ -32,6 +32,9 @@
 //  - link failure: core::Router::onLinkFailure removes the foragers over the
 //    failed link (fidelity row "A failed next link"); the packet under it is
 //    lost, as the row says.
+//  - the node lifecycle: core::Router::clear on a shutdown or a crash,
+//    core::Router::start when the node comes back (fidelity row "A node leaves
+//    and joins again").
 //  - the battery: the node's EnergyMetricHook through the base's
 //    EnergyProvider() port (swarm-core's IEnergyProvider); with none, the
 //    source is Unknown and the core reads "no battery data", level 7 (§13.1.2).
@@ -99,6 +102,11 @@ protected:
     void StartDiscovery(Ipv4Address dst) override;
     void RecvControl(Ptr<Packet> p, Ipv4Address from, Ipv4Address receiver) override;
     void OnLinkFailure(Ipv4Address neighbor) override;
+    // The node lifecycle (#99). BeeAdHoc has no leaving control, so a shutdown
+    // clears the core as a crash does; the base drops the held packets.
+    void DoNodeShutdown() override;
+    void DoNodeCrash() override;
+    void DoNodeStart() override;
 
 private:
     /// The core's energy port: the base's EnergyProvider() read on every

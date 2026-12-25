@@ -192,6 +192,16 @@ void ForagerStore::collect(Time now) {
     reportState();
 }
 
+void ForagerStore::clear() {
+    if (entries_.empty()) return;
+    for (const auto& [dest, entry] : entries_)
+        for (const auto& array : entry.arrays)
+            for (const Forager& old : array)
+                removed(dest, old);
+    entries_.clear();
+    reportState();
+}
+
 std::size_t ForagerStore::size(NodeAddress dest, ForagerType type) const {
     const auto it = entries_.find(dest);
     return it == entries_.end() ? 0 : it->second.arrays[static_cast<std::size_t>(type)].size();
