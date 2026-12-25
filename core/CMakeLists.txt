@@ -153,9 +153,16 @@ if(BEEADHOC_CORE_TESTS)
   target_link_libraries(beeadhoc_contract_tests PRIVATE beeadhoc_core)
   target_compile_options(beeadhoc_contract_tests PRIVATE ${BEEADHOC_WARNINGS})
 
+  # Algorithmic trends of the core on swarm-core's discrete-event testbench
+  # (testbench/swarm-testbench.h; #128).
+  add_executable(beeadhoc_trend_tests test/test-trends.cc)
+  target_link_libraries(beeadhoc_trend_tests PRIVATE beeadhoc_core)
+  target_compile_options(beeadhoc_trend_tests PRIVATE ${BEEADHOC_WARNINGS})
+
   enable_testing()
   add_test(NAME beeadhoc-core COMMAND beeadhoc_core_tests)
   add_test(NAME beeadhoc-contract COMMAND beeadhoc_contract_tests)
+  add_test(NAME beeadhoc-trends COMMAND beeadhoc_trend_tests)
 endif()
 
 if(BEEADHOC_CORE_INSTALL)
