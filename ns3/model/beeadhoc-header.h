@@ -9,9 +9,12 @@
 // swarm-core's bounds-checked helpers, so ns-3 and the standalone core share
 // one encoder and one decoder. A scout is untrusted input: the adapter reads
 // it with DecodeScoutPacket, which takes the whole payload and refuses a wrong
-// version, an unknown mode, info bits above 24, a route longer than MaxHops
-// + 1 nodes, a short buffer or trailing bytes. ScoutHeader::Deserialize
-// cannot fail in ns-3's API, so it records whether the bytes decoded instead.
+// version, an unknown mode, info bits above 24, a route longer than the
+// caller's cap (MaxRouteNodes of the protocol's configuration: MaxHops + 1), a
+// short buffer or trailing bytes. ScoutHeader::Deserialize cannot fail in
+// ns-3's API, so it records whether the bytes decoded instead; ns-3 gives it
+// no configuration either, so it takes any route a MaxHops can allow
+// (kRouteNodesLimit).
 //
 // The swarm (core/beeadhoc-swarm.h) is the other control payload: MakeSwarmPacket
 // and DecodeSwarmPacket, fail-closed by core::decodeSwarm's rules. The kind
@@ -26,6 +29,7 @@
 #ifndef BEEADHOC_HEADER_H
 #define BEEADHOC_HEADER_H
 
+#include "beeadhoc-config.h"
 #include "beeadhoc-scout.h"
 #include "beeadhoc-swarm.h"
 #include "beeadhoc-trailer.h"
@@ -34,6 +38,10 @@
 #include "ns3/packet.h"
 #include "ns3/ptr.h"
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <optional>
 #include <vector>
 
@@ -43,8 +51,25 @@ namespace beeadhoc {
 /// BeeAdHoc's simulator-free core (core/), from inside ns3::beeadhoc.
 namespace core = ::beeadhoc::core;
 
-/// The most route nodes a scout may carry: the source and MaxHops links.
-std::size_t MaxScoutRouteNodes();
+/// The largest MaxHops: a scout's TTL is one byte on the wire, so no scout
+/// finds a longer route. It bounds the readers' stack buffers.
+constexpr uint32_t kMaxHopsLimit = std::numeric_limits<uint8_t>::max();
+constexpr std::size_t kRouteNodesLimit = std::size_t{kMaxHopsLimit} + 1;
+
+/// The most nodes a route may have under `config`, on a scout, a swarm and a
+/// data packet alike: the source and MaxHops links. The one cap every decoder
+/// below is given (#107).
+constexpr std::size_t MaxRouteNodes(const core::Config& config) {
+    return static_cast<std::size_t>(std::max(config.maxHops, 1)) + 1;
+}
+
+/// The encoded size of the longest swarm under `config`: SWARMSIZE foragers,
+/// every route at the cap.
+constexpr std::size_t MaxSwarmSize(const core::Config& config) {
+    const std::size_t route = 4 * MaxRouteNodes(config);
+    return core::Swarm::kFixedWireSize + route +
+           config.swarmSize * (core::Swarm::kCargoFixedWireSize + route);
+}
 
 class ScoutHeader : public Header {
 public:
@@ -72,16 +97,18 @@ private:
 Ptr<Packet> MakeScoutPacket(const core::Scout& scout);
 
 /// The scout a received control payload carries, or nullopt when the payload
-/// is not exactly one valid scout (core::decodeScout's rules).
-std::optional<core::Scout> DecodeScoutPacket(Ptr<const Packet> p);
+/// is not exactly one valid scout (core::decodeScout's rules) of at most
+/// `maxRouteNodes` nodes.
+std::optional<core::Scout> DecodeScoutPacket(Ptr<const Packet> p, std::size_t maxRouteNodes);
 
 /// A packet holding exactly one swarm.
 Ptr<Packet> MakeSwarmPacket(const core::Swarm& swarm);
 
 /// The swarm a received control payload carries, or nullopt when the payload
 /// is not exactly one valid swarm (core::decodeSwarm's rules, at most
-/// SWARMSIZE foragers).
-std::optional<core::Swarm> DecodeSwarmPacket(Ptr<const Packet> p);
+/// `maxForagers`, SWARMSIZE, foragers).
+std::optional<core::Swarm> DecodeSwarmPacket(Ptr<const Packet> p, std::size_t maxRouteNodes,
+                                             std::size_t maxForagers);
 
 /// The core's RouteTrailer as an ns3::Header (it is put in place with
 /// AddRouteTrailer). Deserialize cannot fail in ns-3's API, so it records
@@ -110,12 +137,13 @@ private:
 /// The route trailer of an IPv4 payload of `protocol` (after the UDP header
 /// for UDP, 17; at the front otherwise) and its size in bytes, or nullopt
 /// when there is not one valid trailer (core::decodeTrailer's rules, routes of
-/// at most MaxScoutRouteNodes() nodes). The bytes after it are not read.
+/// at most `maxRouteNodes` nodes, itself at most kRouteNodesLimit). The bytes after it are not read.
 struct RouteTrailerAt {
     core::RouteTrailer trailer;
     uint32_t size = 0;
 };
-std::optional<RouteTrailerAt> ReadRouteTrailer(Ptr<const Packet> p, uint8_t protocol);
+std::optional<RouteTrailerAt> ReadRouteTrailer(Ptr<const Packet> p, uint8_t protocol,
+                                               std::size_t maxRouteNodes);
 
 /// A copy of `payload` (an IPv4 payload of `protocol`) carrying `t` where
 /// ReadRouteTrailer looks for it; its tags come along.
