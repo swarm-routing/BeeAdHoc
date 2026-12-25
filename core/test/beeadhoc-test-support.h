@@ -59,6 +59,8 @@ public:
     }
     /// Cancellable timers scheduled and not yet run or cancelled.
     std::size_t pendingCancellable() const { return pending_.size(); }
+    /// Every timer still in the queue, the uncancellable ones included.
+    std::size_t scheduled() const { return events_.size(); }
     /// Timers cancelled before they ran.
     std::size_t cancelled() const { return cancelled_; }
 
