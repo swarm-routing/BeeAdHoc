@@ -413,6 +413,27 @@ void TestObserverReentryRouter(Checker& c) {
     rec.onSent = nullptr;
     c.check(ready == 3, "the search for 5 was answered");
     c.check(clock.pendingCancellable() == 2, "an ended search leaves no resend timer");
+
+    // A callback clears the router while the MAXAGE timer collects: the timer
+    // does not go on, and a restarted router has one, not two.
+    for (const bool restart : {false, true}) {
+        EventQueue timers;
+        Reentrant cleared;
+        bool ran = false;
+        Router node(
+            0, config, timers, rng, timers, energy, [](const ScoutDecision&) {}, [](NodeAddress) {},
+            &cleared);
+        node.onScout(returned(3, 103), 1);
+        cleared.onChange = [&](const Changed& ch) {
+            if (ch.added || ran) return;
+            ran = true;
+            node.clear();
+            if (restart) node.start();
+        };
+        timers.runUntil(config.maxAge * 2 + 1.0);
+        c.check(ran, "the collector removed the foragers");
+        c.check(timers.scheduled() == (restart ? 1u : 0u), "collector timers after a clear");
+    }
 }
 
 }  // namespace beeadhoc::core::test

@@ -293,7 +293,8 @@ void Router::scheduleCollect() {
     timers_.schedule(config_.maxAge, [this, life = life_] {
         if (life != life_) return;
         store_.collect(clock_.now());
-        scheduleCollect();
+        // The observer may have cleared this router: its timer ends here.
+        if (life == life_) scheduleCollect();
     });
 }
 
