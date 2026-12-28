@@ -73,7 +73,7 @@ sequenceDiagram
 
 **Finding a route.** A source with data and no route holds the data and broadcasts a forward scout. Each relay adds itself and its battery level and passes the scout on once. The destination sends every copy back on the way it came, and each one that returns becomes a forager: a complete route to that destination. Without an answer, the source sends the next scout farther, up to `MaxScoutTtl` hops, and then gives up.
 
-**Using it.** The node picks one of its own foragers at random (a foreign one, below, only when it has none) for each data packet and writes the whole route into the packet. A forager gets a number of dances, which are repeated uses: more for a short route whose nodes have full batteries. A forager with no dances left is used up by its next packet, and one older than two seconds is thrown away unless it is the last, so routes are renewed all the time.
+**Using it.** The node picks one of its own foragers at random (a foreign one, below, only when it has none) for each data packet and writes the whole route into the packet. A forager gets a number of dances, which are repeated uses: more for a short route whose nodes have full batteries. A forager with no dances left, or older than two seconds, is not repeated any more: a packet uses it up, or it is thrown away for its age unless it is the last. So routes are renewed all the time.
 
 **Bringing foragers home.** The destination keeps the reversed route of each data packet as a foreign forager. It gives them back to the source on its TCP acknowledgements, or, when traffic flows one way only, sends 20 of them home in one packet, a swarm. When a link fails, the node removes every forager that starts with it.
 
@@ -85,7 +85,7 @@ Every protocol constant and switch is an ns-3 attribute of `ns3::beeadhoc::Routi
 
 - `InitialScoutTtl` (default `2`): how many hops the first scout may travel. Each unanswered scout doubles it.
 - `MaxHops` and `MaxScoutTtl` (default `10` each): the longest route, and the farthest a scout may travel. Change both together, and alike on every node.
-- `ForagerLifetime` (default 2 seconds): an older forager is thrown away, unless it is the last one.
+- `ForagerLifetime` (default 2 seconds): an older forager is thrown away, unless it is the last one or `ForagerDanceTime` (default 2 seconds) still lets it be used again.
 - `PiggybackOnTcpAcksOnly` (default `true`): foragers ride home on TCP acknowledgements only, as in the kernel module. Off, every data packet towards their owner may carry one.
 
 The Quick start's run with a first scout that reaches 10 hops, from the same directory:

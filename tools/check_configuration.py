@@ -71,8 +71,9 @@ def allowed(checker, kind, args, constants):
         return "Time", {"Time(0)": ">= 0 s"}.get(args, args)
     low, _, high = (a.strip() for a in args.partition(","))
     low, high = number(low or "0"), str(constants.get(high, high))
-    if high in ("", INT_MAX):  # the page gives a 32-bit upper end below the table
-        high = str(TYPE_MAX.get(kind, ""))
+    if high == INT_MAX:
+        high = "2147483647"
+    high = high or str(TYPE_MAX.get(kind, ""))  # a uint32_t's own limit is below the table
     return kind, f"{low} to {number(high)}" if high else f">= {low}"
 
 
@@ -168,7 +169,7 @@ def verdict(problems):
 def self_test():
     header = (
         "struct Config {\n    /// how long; in seconds\n    Time wait = 0.5;\n"
-        "    int hops = 10;\n    std::size_t cap = 64;\n    bool full = true;\n};\n"
+        "    int hops = 10;\n    int dances = 8;\n    std::size_t cap = 64;\n    bool full = true;\n};\n"
     )
     limits = "inline constexpr uint32_t kLimit = std::numeric_limits<uint8_t>::max();\n"
 
@@ -182,6 +183,7 @@ def self_test():
     source = (
         attribute("Wait", "Time", "wait", "MakeTimeChecker(Time(0))")
         + attribute("Hops", "Uinteger", "hops", "MakeUintegerChecker<uint32_t>(1, kLimit)")
+        + attribute("Dances", "Uinteger", "dances", f"MakeUintegerChecker<uint32_t>(0, {INT_MAX})")
         + attribute("Cap", "Uinteger", "cap", "MakeUintegerChecker<uint16_t>()")
         + attribute("Full", "Boolean", "full", "MakeBooleanChecker()")
         + '.AddTraceSource("Tx", "x")'
@@ -196,6 +198,7 @@ def self_test():
         f"# C\n\n## Parameters\n\n| {' | '.join(HEADER)} |\n|{'---|' * 7}\n"
         + row("Wait", "wait", "`Time`", "`500 ms`", "ms", ">= 0 s; 0 is off")
         + row("Hops", "hops", "`uint32_t`", "`10`", "hops", "1 to 255 (one byte)")
+        + row("Dances", "dances", "`uint32_t`", "`8`", "dances", "0 to 2147483647")
         + row("Cap", "cap", "`uint16_t`", "`64`", "entries", "0 (none) to 65535")
         + row("Full", "full", "`bool`", "`true`", "none", "`true`, `false`")
         + "\n## Next\n"
@@ -206,6 +209,8 @@ def self_test():
         ("a changed time", good.replace("`500 ms`", "`50 ms`"), 1),
         ("a time in another unit", good.replace("| ms |", "| s |"), 1),
         ("a changed range", good.replace("1 to 255", "0 to 255"), 1),
+        ("a changed upper bound", good.replace("2147483647", "2147483646"), 1),
+        ("an upper bound left out", good.replace("0 to 2147483647", ">= 0"), 1),
         ("a changed type", good.replace("`uint16_t`", "`int`"), 1),
         ("a changed field", good.replace("`cap`", "`caps`"), 1),
         ("another attribute in Set by", good.replace("::Cap`", "::Hops`"), 1),
@@ -217,7 +222,7 @@ def self_test():
         ),
         ("the same row twice", re.sub(r"(\| `Cap`.*\n)", r"\1\1", good), 1),
         ("an empty source", good.replace("| src |", "|  |", 1), 1),
-        ("no table", "# C\n", 1 + 4),
+        ("no table", "# C\n", 1 + 5),
     ]
     failed = [n for n, page, count in pages if len(compare(source, header, limits, page)) != count]
     codes = [
@@ -227,6 +232,7 @@ def self_test():
             source.replace("Checker<uint32_t>(1,", "Checker<uint32_t>(2,"),
             header,
         ),
+        ("an upper bound removed", source.replace(f"(0, {INT_MAX})", "(0)"), header),
         ("a field without an attribute", source, header.replace("};", "    int extra = 1;\n};")),
         ("a field it cannot read", source, header.replace("};", "    bool extra{false};\n};")),
         ("an attribute of another field", source.replace("Config::cap", "Config::hops"), header),
@@ -234,7 +240,7 @@ def self_test():
     # an attribute it cannot read is also a field without one and a row without code
     failed += [
         n
-        for (n, s, h), count in zip(codes, (1, 1, 1, 1, 3))
+        for (n, s, h), count in zip(codes, (1, 1, 1, 1, 1, 3))
         if len(compare(s, h, limits, good)) != count
     ]
     failed += ["no attribute"] if not compare("", header, limits, good) else []

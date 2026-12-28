@@ -48,7 +48,7 @@ The licences follow the layers: `core/` is `MIT OR GPL-2.0-only`, `ns3/` is
 | [`core::ForagerStore`](https://swarm-routing.github.io/BeeAdHoc/api/classbeeadhoc_1_1core_1_1ForagerStore.html) | [`core/beeadhoc-forager.h`](../core/beeadhoc-forager.h) | The foragers of a node, one array per destination and type; draws one for a packet | §13.3, Listings 13.14 to 13.17 |
 | [`core::Forager`](https://swarm-routing.github.io/BeeAdHoc/api/structbeeadhoc_1_1core_1_1Forager.html) | [`core/beeadhoc-forager.h`](../core/beeadhoc-forager.h) | One route with its battery levels and the dances it has left; `rateForager` gives it its dances | §13.3, Listing 13.15 |
 | [`core::Scout`](https://swarm-routing.github.io/BeeAdHoc/api/structbeeadhoc_1_1core_1_1Scout.html) | [`core/beeadhoc-scout.h`](../core/beeadhoc-scout.h) | A forward or backward scout, with its codec (`encodeScout`, `decodeScout`) | §13.5 |
-| [`core::RouteTrailer`](https://swarm-routing.github.io/BeeAdHoc/api/structbeeadhoc_1_1core_1_1RouteTrailer.html) | [`core/beeadhoc-trailer.h`](../core/beeadhoc-trailer.h) | What each data packet carries: the route, the battery levels, at most one forager riding home; with its codec | §12.1.2, §13.7.1 |
+| [`core::RouteTrailer`](https://swarm-routing.github.io/BeeAdHoc/api/structbeeadhoc_1_1core_1_1RouteTrailer.html) | [`core/beeadhoc-trailer.h`](../core/beeadhoc-trailer.h) | What each unicast data packet carries: the route, the battery levels, at most one forager riding home; with its codec | §12.1.2, §13.7.1 |
 | [`core::Swarm`](https://swarm-routing.github.io/BeeAdHoc/api/structbeeadhoc_1_1core_1_1Swarm.html) | [`core/beeadhoc-swarm.h`](../core/beeadhoc-swarm.h) | A packet of foreign foragers on their way home, with its codec | §13.7.3, Listing 13.30 |
 | [`core::DataDecision`](https://swarm-routing.github.io/BeeAdHoc/api/structbeeadhoc_1_1core_1_1DataDecision.html) | [`core/beeadhoc-router.h`](../core/beeadhoc-router.h) | What to do with a packet of this node: send it (route and trailer), hold it, or drop it | §12.1.3 |
 | [`ns3::beeadhoc::RoutingProtocol`](https://swarm-routing.github.io/BeeAdHoc/api/classns3_1_1beeadhoc_1_1RoutingProtocol.html) | [`ns3/model/beeadhoc-routing-protocol.h`](../ns3/model/beeadhoc-routing-protocol.h) | The ns-3 adapter: one `core::Router` per node, its decisions carried out | none |
@@ -116,7 +116,7 @@ What else happens, with every switch at its default:
 | Event | What BeeAdHoc does |
 |---|---|
 | A packet needs a route while its scout is out | holds it |
-| `scoutRetransmitListLength` searches are out already | drops the packet |
+| A packet would start a new search while `scoutRetransmitListLength` are out | drops the packet |
 | A scout has no answer after `scoutResendInterval` | sends the next one with twice the TTL, up to `maxScoutTtl`; after `maxRoundsAtMaxTtl` scouts at that TTL, gives up and drops the held packets |
 | A copy of a scout reaches a relay again | the relay ignores it; the destination answers every copy |
 | Foreign foragers wait for a node | a TCP acknowledgement sent to it carries one home; when more than `swarmSize` wait and fewer than `swarmSizeOwn` own ones are there, a swarm takes `swarmSize` of them |
@@ -132,8 +132,8 @@ module measures (§13.2.2). The switches that change these steps are in
 ## Wire format
 
 Three formats, little-endian, each with its version in the first byte: the
-scout and the swarm, each one UDP datagram, and the trailer on every data
-packet, right after its UDP header or, without UDP, in front of the transport
+scout and the swarm, each one UDP datagram, and the trailer on every
+unicast data packet, right after its UDP header or, without UDP, in front of the transport
 header. [`wire-format.md`](wire-format.md) has the layouts; the codecs are in
 [`core/beeadhoc-scout.h`](../core/beeadhoc-scout.h),
 [`core/beeadhoc-swarm.h`](../core/beeadhoc-swarm.h) and
