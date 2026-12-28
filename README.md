@@ -28,6 +28,10 @@ row, and what is still open: [docs/fidelity.md](docs/fidelity.md).
 
 **Release status:** the first release, v0.1.0, comes before the comparator gates (maintainer decision 2026-11-10): it has **not** cleared them (org golden rule 6: fidelity sheet, per-PR delivery smoke, anchor). v0.1.0 shipped `core/` (route discovery only) and `docs/`, without an ns-3 module; `main` has since added the ns-3 module `beeadhoc` and the rest of `core/` (Status above), unreleased. The anchor is pending, so no number from v0.1.0 or from `main` counts as a benchmark result. The gated release is proposed as v0.2.0. The release ladder, with each release's exit criteria, is in [docs/roadmap.md](docs/roadmap.md). Releases are cut by [`release.yml`](https://github.com/swarm-routing/BeeAdHoc/blob/main/.github/workflows/release.yml) and listed under [Releases](https://github.com/swarm-routing/BeeAdHoc/releases).
 
+To work on it, open the repository as a dev container (GitHub Codespaces, VS Code):
+it builds the module and runs its tests
+([how](docs/development.md#docker-and-dev-containers)).
+
 How to work here, for people and AI agents alike: [AGENTS.md](AGENTS.md) has
 the rules and how to build and verify; the org conventions are in
 [CONTRIBUTING.md](https://github.com/swarm-routing/.github/blob/main/CONTRIBUTING.md).

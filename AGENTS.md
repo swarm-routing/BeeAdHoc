@@ -38,6 +38,7 @@ ns3/        contrib module `beeadhoc` (GPL-2.0-only), compiling core/ on swarm-c
   examples/beeadhoc-example.cc       a small RWP MANET; CI's determinism program
   test/beeadhoc-test-suite.cc        test.py -s beeadhoc: the core tests, codec roundtrip + fuzz, chain delivery, the battery port, determinism
   test/beeadhoc-bench-arm-test.cc    in that suite, only beside routing-bench: the harness's energy accounting reaches the core through the arm (#106)
+.devcontainer/   devcontainer.json (ns3-dev:latest-debug, pinned by digest) and post-create.sh: clones ns3.yml's dependencies beside the checkout, builds beeadhoc, runs its suite (#156)
 docs/       fidelity.md: the fidelity sheet (#13), every row against PG 460's Linux module (chs. 12–13); GECCO 2005 once in hand (#5); PG 439 and Farooq's thesis do not specify BeeAdHoc
 .github/workflows/core.yml   core/ alone: strict warnings, tests, ASan + UBSan, clang-tidy (org .clang-tidy, findings as errors), clang-format (check `core`)
 .github/workflows/ns3.yml    ns3/ in ns3-dev latest debug + sanitized (reusable-ns3-ci.yml; checks `ci / ns-latest debug`, `ci / ns-latest sanitized`, `ci / format`)

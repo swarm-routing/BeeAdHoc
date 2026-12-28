@@ -37,9 +37,10 @@ The ns-3 build also needs swarm-routing/swarm-adapter-ns3 (the ns-3 module
 git clone https://github.com/swarm-routing/BeeAdHoc.git
 git clone --branch "$(sed -nE 's#^[[:space:]]*swarm-core=swarm-routing/swarm-adapter-ns3@(v[^[:space:]]+)[[:space:]]*$#\1#p' BeeAdHoc/.github/workflows/ns3.yml | head -1)" \
     https://github.com/swarm-routing/swarm-adapter-ns3.git
-# only for the comparison harness ("Run"): ns3-tools at the release ns3.yml names
-git clone --branch "$(sed -n 's#.*routing-bench=swarm-routing/ns3-tools@\(v[^:]*\):.*#\1#p' BeeAdHoc/.github/workflows/ns3.yml | head -1)" \
-    https://github.com/swarm-routing/ns3-tools.git
+# only for the comparison harness ("Run"): sim-tools (formerly ns3-tools) at the
+# release ns3.yml names, checked out as ../ns3-tools for the mounts below
+git clone --branch "$(sed -n 's#.*routing-bench=swarm-routing/sim-tools@\(v[^:]*\):.*#\1#p' BeeAdHoc/.github/workflows/ns3.yml | head -1)" \
+    https://github.com/swarm-routing/sim-tools.git ns3-tools
 cd BeeAdHoc
 ```
 
@@ -91,7 +92,7 @@ docker run --rm -v "$PWD:/src/beeadhoc:ro" -v "$PWD/../swarm-adapter-ns3:/src/sw
 | What | Command | CI |
 | --- | --- | --- |
 | `core/` unit tests | `make core-test VCPKG_ROOT=/path/to/vcpkg` | `core` (core.yml) |
-| `core/` under ASan + UBSan | `cmake -S core -B build/sanitized -DCMAKE_BUILD_TYPE=Debug -DBEEADHOC_CORE_SANITIZE=ON -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" && cmake --build build/sanitized -j && ctest --test-dir build/sanitized --output-on-failure` | `core` |
+| `core/` under ASan + UBSan | `cmake -S core -B build/sanitized -DCMAKE_BUILD_TYPE=Debug -DBEEADHOC_CORE_SANITIZE=ON -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" && cmake --build build/sanitized -j && ctest --test-dir build/sanitized --output-on-failure --no-tests=error` | `core` |
 | `core/` tests, then the ns-3 suites (`test.py -s beeadhoc` and swarm-core's), strict warnings as errors | `make test` | `ci / ns-latest debug` |
 | the same on the sanitized image | `make test NS3_IMAGE=ghcr.io/swarm-routing/ns3-dev:latest-sanitized` | `ci / ns-latest sanitized` |
 
@@ -136,8 +137,24 @@ this checkout at `/src`; ns-3 is at `/opt/ns-3`, and `ns3-build-contrib
 --help` lists the build options. Set `NS3_IMAGE` for another profile
 (`ghcr.io/swarm-routing/ns3-dev:latest-sanitized`, or a pinned ns-3 release
 such as `3.48-debug`); the images are described in
-swarm-routing/sim-containers ("Which image"). There is no `.devcontainer/`
-yet.
+swarm-routing/sim-containers ("Which image").
+
+**Dev container** ([`.devcontainer/`](../.devcontainer/)): open the repository
+in GitHub Codespaces or in VS Code ("Dev Containers: Reopen in Container"), or
+run `devcontainer up --workspace-folder .`. It starts from
+`ghcr.io/swarm-routing/ns3-dev:latest-debug`, pinned by digest (how to bump it
+is beside the pin in `devcontainer.json`). `post-create.sh` clones the
+`dependencies:` of `.github/workflows/ns3.yml` (swarm-adapter-ns3 and
+sim-tools) beside this checkout at their tags, builds `beeadhoc` with them on
+the image's ns-3 tree, and runs its suite, `core/`'s tests included. A checkout
+of theirs already there is built as it is, and the script says at the end when
+it is not at the tag CI uses. Building runs that checkout's code with write
+access to your workspace, so keep only checkouts you trust there. The tree
+links to your checkout, so after an edit
+`./ns3 build && ./test.py -n -s beeadhoc` in `/opt/ns-3` compiles only what
+changed, and `./ns3 run "beeadhoc-example --seed=1"` runs the example.
+`clang-format` and Docker are not in the image: run `make lint` and
+`make headers` on the host.
 
 ## Lint and format
 
@@ -206,5 +223,10 @@ What each release must show is [roadmap.md](roadmap.md).
   PR passes again.
 - **Docker on Apple silicon is slow or fails with an exec format error.** The
   `ns3-dev` images are `linux/amd64` only; `make shell PLATFORM=linux/amd64`.
+- **The dev container fails on an arm64 host with "no matching manifest for
+  linux/arm64".** The container runs as `linux/amd64`, but the dev container
+  tool pulls the image for the host's platform. Pull it once by hand, then
+  open the container; it runs emulated, so slowly:
+  `docker pull --platform linux/amd64 "$(grep -o 'ghcr.io/[^"]*@sha256:[0-9a-f]*' .devcontainer/devcontainer.json)"`.
 - **The determinism gate fails.** Something reaching the output depends on
   wall-clock time, libc `rand()` or unordered-container order (golden rule 5).
