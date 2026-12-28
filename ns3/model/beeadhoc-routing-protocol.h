@@ -178,6 +178,9 @@ private:
     std::size_t m_maxSwarmForagers = 0;
     bool m_piggybackOnTcpAcksOnly = true;
     std::unique_ptr<core::Router> m_router;
+    /// Shutdowns and crashes so far: tells a caller of the core that a trace
+    /// sink took the node down meanwhile (#412).
+    uint64_t m_downs = 0;
     /// Every interface address's broadcast address, sorted (#55): read per
     /// data packet, rebuilt only after the node's addresses change.
     std::vector<Ipv4Address> m_broadcasts;

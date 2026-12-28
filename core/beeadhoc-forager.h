@@ -60,7 +60,10 @@ class ForagerStore {
 public:
     /// `observer` (optional, null: none) hears every forager added or removed
     /// as a route change toward its destination through route.front(), and the
-    /// store's footprint after each change (see footprint()).
+    /// store's footprint after each change (see footprint()). Each call here
+    /// changes the store first and reports afterwards, in the order of the
+    /// changes. An observer must not call the store back, except that the
+    /// router's clear() may; the store tolerates any call.
     explicit ForagerStore(const Config& config, swarm::core::IRouterObserver* observer = nullptr);
 
     /// Stores `f` for `dest`. A full array drops its oldest forager, or, with
@@ -135,9 +138,23 @@ private:
         Time lastUsed = 0.0;
     };
 
-    void added(NodeAddress dest, const Forager& f);
-    void removed(NodeAddress dest, const Forager& f);
-    void reportState();
+    /// One forager added or removed, held until the change is complete.
+    struct Change {
+        NodeAddress dest;
+        NodeAddress nextHop;
+        bool added;
+    };
+    using Changes = std::vector<Change>;
+
+    /// Notes a change for report(); nothing without an observer.
+    void note(Changes& changes, NodeAddress dest, const Forager& f, bool added) const;
+    void noteRemoved(Changes& changes, NodeAddress dest, const Entry& entry) const;
+    void collect(Time now, Changes& changes);
+    /// Tells the observer the changes (none are noted without one).
+    void reportChanges(const Changes& changes);
+    /// reportChanges(), then the footprint. The last thing a
+    /// call does with the store: the observer may change it.
+    void report(const Changes& changes);
 
     Config config_;
     swarm::core::IRouterObserver* observer_;

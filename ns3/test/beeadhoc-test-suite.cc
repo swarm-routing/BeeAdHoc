@@ -21,7 +21,8 @@
 // - beside routing-bench, its arm: the harness's energy accounting shows up in
 //   the scout's info too (#106, beeadhoc-bench-arm-test.cc);
 // - the node lifecycle (#99): a relay crashed or shut down and restarted keeps no
-//   route, and delivery recovers;
+//   route, and delivery recovers; a node taken down, or down and up, from a sink
+//   of each trace source keeps nothing of its old life (#412);
 // - determinism: the same seed gives the same scout and delivery trace,
 //   another seed another (org rule 5).
 // Through the include path (core/, resolved past the contrib link), not
@@ -35,6 +36,7 @@
 #include "ns3/inet-socket-address.h"
 #include "ns3/internet-stack-helper.h"
 #include "ns3/ipv4-address-helper.h"
+#include "ns3/ipv4-l3-protocol.h"
 #include "ns3/mobility-helper.h"
 #include "ns3/simple-device-energy-model.h"
 #include "ns3/simulator.h"
@@ -49,6 +51,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -502,6 +505,10 @@ struct ChainRun {
     uint32_t dataDecisions = 0;
     uint32_t stateSizes = 0;
     std::string kindForward, kindBackward, kindSwarm;
+    Time downAt;                    ///< when Chain::downFrom took its node down
+    uint32_t heldWhileDown = 0;     ///< foragers, searches and packets it held before Start
+    uint32_t strayFrames = 0;       ///< and IPv4 packets it sent at that instant, once down
+    uint32_t heldAfterRestart = 0;  ///< and right after a Start from the same sink
 };
 
 class Chain {
@@ -515,6 +522,17 @@ public:
     /// Just before the end: flip PiggybackOnTcpAcksOnly at the destination,
     /// then have it originate one TCP ACK to node 0 (ChainRun::ackPiggybacks).
     bool lateSwitch = false;
+    /// From a sink of trace source `on` of node `node`, at its `report`-th
+    /// report, take that node down (`op`) and start it again `downFor` seconds
+    /// later, or, at 0, from the same sink (#412).
+    struct DownFrom {
+        std::string on;
+        uint32_t node = 0;
+        uint32_t report = 1;
+        SwarmLifecycleOp op = SwarmLifecycleOp::Crash;
+        double downFor = 0.0;
+    };
+    std::optional<DownFrom> downFrom;
 
     /// `drainRelay`: give node 1 a 10 J battery drained at 8 J/s until
     /// t = 0.85 s (the source's first update, at 0.1 s, starts the draw), so
@@ -596,6 +614,7 @@ public:
                 p->TraceConnectWithoutContext("StateSize", MakeCallback(&Chain::StateSize, this));
             }
         }
+        if (downFrom) ConnectDownFrom(nodes.Get(downFrom->node), ifs);
         Ptr<Socket> sink = Socket::CreateSocket(nodes.Get(last), UdpSocketFactory::GetTypeId());
         sink->Bind(InetSocketAddress(Ipv4Address::GetAny(), kDataPort));
         sink->SetRecvCallback(MakeCallback(&Chain::Receive, this));
@@ -671,6 +690,60 @@ private:
     }
     void NoteRelay(Ptr<Node> relay) {
         m_run.relayForagers.push_back(Proto(relay)->Foragers(m_dst));
+    }
+    void ConnectDownFrom(Ptr<Node> node, const Ipv4InterfaceContainer& ifs) {
+        ns3::beeadhoc::RoutingProtocol* p = PeekPointer(Proto(node));
+        std::vector<Ipv4Address> all;  // not `ifs`: its Ptrs would hold the node
+        for (uint32_t i = 0; i < ifs.GetN(); ++i)
+            all.push_back(ifs.GetAddress(i));
+        const auto held = [p, all]() {
+            uint32_t n = p->GetDeferredQueue()->Size();
+            for (const Ipv4Address& a : all)
+                n += p->Foragers(a) + (p->Searching(a) ? 1 : 0);
+            return n;
+        };
+        const auto report = [this, p, held, seen = std::make_shared<uint32_t>(0)]() {
+            if (++*seen != downFrom->report) return;
+            m_run.downAt = Simulator::Now();
+            downFrom->op == SwarmLifecycleOp::Crash ? p->Crash() : p->Shutdown();
+            if (downFrom->downFor > 0) {
+                Simulator::Schedule(Seconds(downFrom->downFor), [this, p, held]() {
+                    m_run.heldWhileDown = held();
+                    p->Start();
+                });
+                return;
+            }
+            p->Start();
+            // Before any other event: what the interrupted call left behind.
+            Simulator::ScheduleNow([this, held]() { m_run.heldAfterRestart = held(); });
+        };
+        node->GetObject<Ipv4L3Protocol>()->TraceConnectWithoutContext(
+            "Tx", Callback<void, Ptr<const Packet>, Ptr<Ipv4>, uint32_t>(
+                      [this](Ptr<const Packet>, Ptr<Ipv4>, uint32_t) {
+                          if (!m_run.downAt.IsZero() && Simulator::Now() == m_run.downAt)
+                              ++m_run.strayFrames;
+                      }));
+        const std::string& on = downFrom->on;
+        const bool connected =
+            on == "ControlTx" || on == "ScoutTx"
+                ? p->TraceConnectWithoutContext(
+                      on, Callback<void, uint8_t, bool, uint32_t>(
+                              [report](uint8_t, bool, uint32_t) { report(); }))
+            : on == "ControlRx"
+                ? p->TraceConnectWithoutContext(on, Callback<void, uint8_t, uint32_t>(
+                                                        [report](uint8_t, uint32_t) { report(); }))
+            : on == "RouteChanged"
+                ? p->TraceConnectWithoutContext(
+                      on, Callback<void, Ipv4Address, Ipv4Address, bool>(
+                              [report](Ipv4Address, Ipv4Address, bool) { report(); }))
+            : on == "DataDecision"
+                ? p->TraceConnectWithoutContext(
+                      on, Callback<void, Ipv4Address, swarm::core::RouteAction>(
+                              [report](Ipv4Address, swarm::core::RouteAction) { report(); }))
+                : p->TraceConnectWithoutContext(on,
+                                                Callback<void, uint32_t, uint32_t>(
+                                                    [report](uint32_t, uint32_t) { report(); }));
+        NS_ABORT_MSG_UNLESS(connected, "no trace source " << on);
     }
     void SwitchThenAck(Ptr<Node> node, Ipv4Address to) {
         Ptr<ns3::beeadhoc::RoutingProtocol> p = Proto(node);
@@ -1051,6 +1124,55 @@ private:
     }
 };
 
+/// #412: swarm-adapter-ns3 lets a trace sink call Shutdown, Crash and Start
+/// (its only calls back): the core that reports is then still at work. The
+/// source, a relay and the destination go down at their first, second, third and
+/// fifth report of each source.
+class DownFromSinkTestCase : public TestCase {
+public:
+    DownFromSinkTestCase()
+        : TestCase("lifecycle: a trace sink may take its node down and up (#412)") {}
+
+private:
+    void DoRun() override {
+        for (const std::string on :
+             {"ControlTx", "ScoutTx", "ControlRx", "RouteChanged", "DataDecision", "StateSize"}) {
+            uint32_t downs = 0;
+            for (const uint32_t node : {0u, 1u, 3u}) {
+                for (const auto& [report, downFor] : std::vector<std::pair<uint32_t, double>>{
+                         {1, 0.0}, {1, 0.6}, {2, 0.0}, {3, 0.0}, {5, 0.6}}) {
+                    const auto op =
+                        report == 2 ? SwarmLifecycleOp::Shutdown : SwarmLifecycleOp::Crash;
+                    Chain chain;
+                    // Not the default 0.5 s: a resend would share its instant
+                    // with a packet, which the new life may well hold. From a
+                    // TTL of 1 the third scout finds the route: two packets wait.
+                    chain.attributes = {{"ScoutResendInterval", Create<TimeValue>(Seconds(0.45))},
+                                        {"InitialScoutTtl", Create<UintegerValue>(1)}};
+                    chain.downFrom = Chain::DownFrom{on, node, report, op, downFor};
+                    const ChainRun r = chain.Run(1, 16);
+                    if (r.downAt.IsZero()) continue;  // that node makes fewer such reports
+                    ++downs;
+                    std::ostringstream at;
+                    at << on << " no. " << report << " at node " << node << ", down for " << downFor
+                       << " s: ";
+                    NS_TEST_EXPECT_MSG_EQ(r.strayFrames, 0u, at.str() << "no stray frame");
+                    NS_TEST_EXPECT_MSG_EQ(r.heldWhileDown, 0u, at.str() << "nothing kept");
+                    NS_TEST_EXPECT_MSG_EQ(r.heldAfterRestart, 0u,
+                                          at.str() << "nothing of the old life");
+                    NS_TEST_EXPECT_MSG_EQ(
+                        (node == 3 && std::count(r.sourceRx.begin(), r.sourceRx.end(), r.downAt)),
+                        false, at.str() << "no delivery by a node that went down");
+                    const Time last = r.sourceRx.empty() ? Time(0) : r.sourceRx.back();
+                    NS_TEST_EXPECT_MSG_GT(last, r.downAt + Seconds(downFor),
+                                          at.str() << "delivery resumes");
+                }
+            }
+            NS_TEST_EXPECT_MSG_GT(downs, 0u, on << " took a node down");
+        }
+    }
+};
+
 class DeterminismTestCase : public TestCase {
 public:
     DeterminismTestCase() : TestCase("determinism: same seed same trace, another seed another") {}
@@ -1090,6 +1212,7 @@ public:
         AddTestCase(new ObserverTestCase, TestCase::Duration::QUICK);
         AddTestCase(new GuardsTestCase, TestCase::Duration::QUICK);
         AddTestCase(new LifecycleTestCase, TestCase::Duration::QUICK);
+        AddTestCase(new DownFromSinkTestCase, TestCase::Duration::QUICK);
         AddTestCase(new DeterminismTestCase, TestCase::Duration::QUICK);
     }
 };
