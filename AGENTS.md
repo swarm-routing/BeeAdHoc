@@ -141,7 +141,7 @@ and head commits in `pins`, then:
 
 ```bash
 pip install pyyaml                                    # a YAML plan needs PyYAML
-C="python3 ../ns3-tools/python/ns3_tool/campaign.py"   # or ns3-campaign (pip install ../ns3-tools/python)
+C="python3 ../sim-tools/python/ns3_tool/campaign.py"   # or ns3-campaign (pip install ../sim-tools/python)
 $C plan P.yaml                                        # every job; dispatches nothing
 $C dispatch P.yaml --cap 4                            # resumable: re-run until every label is logged
 $C status P.yaml --brief                              # poll lightly (15 min)
