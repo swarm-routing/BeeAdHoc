@@ -184,6 +184,7 @@ make check            # lint, both test levels, headers and org-sync together
 | `swarm-core-pin.yml` | `swarm-core / pin` | `swarm-core.lock` matches its release, `vcpkg.json`'s override and the registry baseline name the same version, and no newer release is out | yes |
 | `ns3.yml` | `codecov`, the canary leg | coverage upload; the build on the dependencies' `main` | no |
 | `benchmark-cell.yml` | | one benchmark cell, dispatched by `ns3-campaign` | no (manual) |
+| `api-surface.yml` | `api-surface` | `docs/api-surface.txt` matches the `core/` headers, and `docs/configuration.md` the parameters in the code (`make api-surface`) | no |
 | `org-sync.yml` | `check / org-sync` | the org-managed files match the templates | yes |
 | `pr-title.yml` | `title / title` | the PR title is a lowercase Conventional Commit | yes |
 | `review-gate.yml` | `review / coderabbit` | CodeRabbit has reviewed the PR | yes |

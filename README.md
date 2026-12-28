@@ -11,78 +11,109 @@
 | Community & docs | [![Colony Arena: BeeAdHoc](https://img.shields.io/badge/Colony%20Arena-project%20page-orange)](https://swarm-routing.github.io/projects/BeeAdHoc/) [![Open RCAPA](https://img.shields.io/github/issues/swarm-routing/BeeAdHoc/rcapa?label=open%20RCAPA&color=blue)](https://github.com/swarm-routing/BeeAdHoc/blob/main/docs/rcapa/README.md) [![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-yellow)](https://www.conventionalcommits.org) |
 <!-- org-sync:end badges -->
 
-BeeAdHoc, the honeybee-inspired routing protocol of
-[Wedde & Farooq (2005)](https://doi.org/10.1145/1068009.1068034),
-as specified by the PG 460 report's Linux kernel module (scouts, foragers
-drawn from per-destination forager arrays, a battery (energy) metric only; #16),
-as a simulator-agnostic `core/` plus the ns-3 contrib module `beeadhoc` on
-[`swarm-core`](https://github.com/swarm-routing/ns3-swarm-core). **Status:**
-the org's Phase 4. `core/` (#36) has route discovery, the data path (the
-versioned source-route trailer, FORWARD-chain levels, the INPUT chain's
-foreign foragers, piggybacking), swarms and link failure. The ns-3 module
-`beeadhoc` (scout codec, adapter, helper, example, `test.py -s beeadhoc`, and
-the `beeadhoc` arm of ns3-tools' `routing-compare`) carries all of it out:
-every data packet carries the core's trailer, and the adapter sends swarms
-and reacts to a link failure (#47). The gates come next (#41, #47). What the source specifies, row by
-row, and what is still open: [docs/fidelity.md](docs/fidelity.md).
+BeeAdHoc is a routing protocol for mobile ad hoc networks modelled on honeybees, from [Wedde and Farooq, 2005](https://doi.org/10.1145/1068009.1068034): scouts look for a route when one is needed, foragers carry the data along it, and the batteries on a route decide how often it is used.
+This repository implements the version that the authors' project group specified as a Linux kernel module ([Farooq and Wedde, 2006](https://doi.org/10.17877/DE290R-14312), chapters 12 and 13), as a simulator-free `core/` (C++23) and the ns-3 module `beeadhoc`, on [`swarm-core`](https://github.com/swarm-routing/swarm-core).
+It is for researchers who study or compare ad hoc routing protocols, and for anyone who wants to embed the algorithm without a simulator.
 
-**Release status:** the first release, v0.1.0, comes before the comparator gates (maintainer decision 2026-11-10): it has **not** cleared them (org golden rule 6: fidelity sheet, per-PR delivery smoke, anchor). v0.1.0 shipped `core/` (route discovery only) and `docs/`, without an ns-3 module; `main` has since added the ns-3 module `beeadhoc` and the rest of `core/` (Status above), unreleased. The anchor is pending, so no number from v0.1.0 or from `main` counts as a benchmark result. The gated release is proposed as v0.2.0. The release ladder, with each release's exit criteria, is in [docs/roadmap.md](docs/roadmap.md). Releases are cut by [`release.yml`](https://github.com/swarm-routing/BeeAdHoc/blob/main/.github/workflows/release.yml) and listed under [Releases](https://github.com/swarm-routing/BeeAdHoc/releases).
+## Status
 
-To work on it, open the repository as a dev container (GitHub Codespaces, VS Code):
-it builds the module and runs its tests
-([how](docs/development.md#docker-and-dev-containers)).
+- **Released:** v0.4.0 (2026-11-30). The next release is v1.0.0, which freezes the wire formats and the public API ([docs/api-policy.md](docs/api-policy.md)). No number from this repository counts as a benchmark result: the anchor, one of the org's three gates for that, has not been passed (below).
+- **Works:** route discovery, source-routed data, foragers riding home on data or in swarms, and removing the routes over a failed link.
+- **Do not cite BeeAdHoc's overhead here as a reproduction of its sources.** Both report that BeeAdHoc sends the fewest control packets. Here its routing load is below ns-3's AODV in every cell, but not always below DSDV. Both runs were registered beforehand, with 20 paired seeds per cell; a cell counts when BeeAdHoc's load is below AODV's and below DSDV's, each with its 95 % confidence interval:
 
-How to work here, for people and AI agents alike: [AGENTS.md](AGENTS.md) has
-the rules and how to build and verify; the org conventions are in
-[CONTRIBUTING.md](https://github.com/swarm-routing/.github/blob/main/CONTRIBUTING.md).
+  | Scenario | Cells that count | Needed | Verdict |
+  |---|---|---|---|
+  | The 2006 report's, five pause times | 3 of 5 | 4 | [missed](docs/benchmarks/v0.2.0-anchor.md) |
+  | The 2005 paper's, four speed ranges | 0 of 4 | 3 | [missed](docs/benchmarks/v1.0.0-anchor.md) |
 
-## Try it
+- **Not implemented:** the packers and the dance floor of the report's formal model (chapter 4). As in the kernel module, only the battery is measured, not delay or throughput.
 
-Install guide (the vcpkg port `beeadhoc-core`, the ns-3 module, troubleshooting): [docs/install.md](docs/install.md).
+The plan: [docs/roadmap.md](docs/roadmap.md).
 
-`core/` alone, with no ns-3 tree (CMake and a C++23 compiler, the standard of the ns-3 release the org supports, and a
-vcpkg checkout: swarm-core's `core/` comes from its vcpkg port, at the release
-`swarm-core.lock` names):
+## Quick start
+
+With `git`, `make` and Docker on Linux x64, simulate 20 moving nodes with five data flows in ns-3:
 
 ```bash
-make core-test VCPKG_ROOT=/path/to/vcpkg   # cmake -S core -B build/core -DCMAKE_TOOLCHAIN_FILE=$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake, build, ctest
+git clone https://github.com/swarm-routing/BeeAdHoc.git && cd BeeAdHoc
+make swarm-adapter   # clones the ns-3 module swarm-core next to this checkout, at the pinned release
+docker run --rm -v "$PWD:/src/beeadhoc:ro" -v "$PWD/../swarm-adapter-ns3:/src/swarm-adapter-ns3:ro" \
+    ghcr.io/swarm-routing/ns3-dev:latest-debug \
+    ns3-build-contrib --run "beeadhoc-example --seed=1" swarm-core=/src/swarm-adapter-ns3 beeadhoc=/src/beeadhoc/ns3
 ```
 
-The ns-3 module, in the org's `ns3-dev` image (docker), with
-[`swarm-routing/swarm-adapter-ns3`](https://github.com/swarm-routing/swarm-adapter-ns3)
-(the ns-3 module `swarm-core`) checked out beside this repository at the tag
-`.github/workflows/ns3.yml` pins (`make build`/`make test` clone it there when
-it is missing; `SWARM_ADAPTER_NS3=<checkout>` picks another). The test suite (`test.py -s beeadhoc`):
+After the build it prints the packets sent and received per flow, and a total, the same on every run with the same seed:
+
+```text
+##FLOW## src=10.1.0.1 dst=10.1.0.20 tx=54 rx=39
+##FLOW## src=10.1.0.2 dst=10.1.0.19 tx=53 rx=43
+##FLOW## src=10.1.0.3 dst=10.1.0.18 tx=52 rx=46
+##FLOW## src=10.1.0.4 dst=10.1.0.17 tx=51 rx=41
+##FLOW## src=10.1.0.5 dst=10.1.0.16 tx=50 rx=31
+##TOTAL## protocol=beeadhoc nodes=20 flows=5 tx=260 rx=200 pdr=0.7692 scouts=903 backward=842
+```
+
+Installing it, `core/` without ns-3 included: [docs/install.md](docs/install.md). Building, testing and the comparison harness: [docs/development.md](docs/development.md). The repository also opens as a dev container (GitHub Codespaces, VS Code) that builds the module and runs its tests ([how](docs/development.md#docker-and-dev-containers)).
+
+## How it works
+
+```mermaid
+sequenceDiagram
+    participant S as Source
+    participant A as Relay A
+    participant D as Destination
+    S->>A: forward scout, a broadcast
+    A->>D: forward scout: adds A and its battery level
+    D-->>A: backward scout, on the reversed route
+    A-->>S: backward scout: becomes a forager for D
+    S->>A: data with the whole route
+    A->>D: data: A adds its battery level
+    Note over D: the reversed route becomes a foreign forager for S
+```
+
+**Finding a route.** A source with data and no route holds the data and broadcasts a forward scout. Each relay adds itself and its battery level and passes the scout on once. The destination sends every copy back on the way it came, and each one that returns becomes a forager: a complete route to that destination. Without an answer, the source sends the next scout farther, up to `MaxScoutTtl` hops, and then gives up.
+
+**Using it.** The node picks one of its own foragers at random (a foreign one, below, only when it has none) for each data packet and writes the whole route into the packet. A forager gets a number of dances, which are repeated uses: more for a short route whose nodes have full batteries. A forager with no dances left is used up by its next packet, and one older than two seconds is thrown away unless it is the last, so routes are renewed all the time.
+
+**Bringing foragers home.** The destination keeps the reversed route of each data packet as a foreign forager. It gives them back to the source on its TCP acknowledgements, or, when traffic flows one way only, sends 20 of them home in one packet, a swarm. When a link fails, the node removes every forager that starts with it.
+
+The layers and classes: [docs/architecture.md](docs/architecture.md). Every mechanism against its source, and each deviation: [docs/fidelity.md](docs/fidelity.md).
+
+## Configuration
+
+Every protocol constant and switch is an ns-3 attribute of `ns3::beeadhoc::RoutingProtocol`. The ones a first user changes:
+
+- `InitialScoutTtl` (default `2`): how many hops the first scout may travel. Each unanswered scout doubles it.
+- `MaxHops` and `MaxScoutTtl` (default `10` each): the longest route, and the farthest a scout may travel. Change both together, and alike on every node.
+- `ForagerLifetime` (default 2 seconds): an older forager is thrown away, unless it is the last one.
+- `PiggybackOnTcpAcksOnly` (default `true`): foragers ride home on TCP acknowledgements only, as in the kernel module. Off, every data packet towards their owner may carry one.
+
+The Quick start's run with a first scout that reaches 10 hops, from the same directory:
 
 ```bash
 docker run --rm -v "$PWD:/src/beeadhoc:ro" -v "$PWD/../swarm-adapter-ns3:/src/swarm-adapter-ns3:ro" \
     ghcr.io/swarm-routing/ns3-dev:latest-debug \
-    ns3-build-contrib --strict-warnings --quality-modules beeadhoc --test \
+    ns3-build-contrib --run "beeadhoc-example --seed=1 --ns3::beeadhoc::RoutingProtocol::InitialScoutTtl=10" \
     swarm-core=/src/swarm-adapter-ns3 beeadhoc=/src/beeadhoc/ns3
 ```
 
-The example, a small random-waypoint MANET (replace `--test` with `--run`):
+Every parameter, with its default and source: [docs/configuration.md](docs/configuration.md).
 
-```bash
-docker run --rm -v "$PWD:/src/beeadhoc:ro" -v "$PWD/../swarm-adapter-ns3:/src/swarm-adapter-ns3:ro" \
-    ghcr.io/swarm-routing/ns3-dev:latest-debug \
-    ns3-build-contrib --run "beeadhoc-example --seed=1" \
-    swarm-core=/src/swarm-adapter-ns3 beeadhoc=/src/beeadhoc/ns3
-```
+## Documentation
 
-The `beeadhoc` arm of the comparison harness, with
-[`swarm-routing/ns3-tools`](https://github.com/swarm-routing/ns3-tools) also
-checked out beside this repository:
+| Page | What it answers |
+|---|---|
+| [docs/README.md](docs/README.md) | The map of the pages. |
+| [docs/architecture.md](docs/architecture.md) | The layers, the classes, and a packet's way through them. |
+| [docs/configuration.md](docs/configuration.md) | Every parameter: default, unit, range, source. |
+| [docs/fidelity.md](docs/fidelity.md) | What matches the sources, every deviation, every value. |
+| [docs/wire-format.md](docs/wire-format.md) | The scout, the swarm and the route on a data packet, byte by byte. |
+| [docs/install.md](docs/install.md) | Installing it: the vcpkg port `beeadhoc-core` and the ns-3 module. |
+| [docs/development.md](docs/development.md) | Building, testing and changing it. |
+| [Class documentation](https://swarm-routing.github.io/BeeAdHoc/api/) | Every public class, port and function. |
+| [Project page](https://swarm-routing.github.io/projects/BeeAdHoc/) | The project on the org's site. |
 
-```bash
-docker run --rm -v "$PWD:/src/beeadhoc:ro" -v "$PWD/../swarm-adapter-ns3:/src/swarm-adapter-ns3:ro" \
-    -v "$PWD/../ns3-tools:/src/ns3-tools:ro" ghcr.io/swarm-routing/ns3-dev:latest-debug \
-    ns3-build-contrib \
-    --run "routing-compare --scenario=paper --nNodes=20 --time=30 --runs=1 --protocols=beeadhoc" \
-    swarm-core=/src/swarm-adapter-ns3 routing-bench=/src/ns3-tools/ns3/routing-bench beeadhoc=/src/beeadhoc/ns3
-```
-
-More (sanitizers, the pin, benchmark campaigns): [AGENTS.md](AGENTS.md) "Build & verify".
+How to work here, for people and AI agents alike: [AGENTS.md](AGENTS.md).
 
 <!-- org-sync:begin citing -->
 ## Releases & citing

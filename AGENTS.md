@@ -43,6 +43,7 @@ docs/       fidelity.md: the fidelity sheet (#13), every row against PG 460's Li
 .github/workflows/ns3.yml    ns3/ in ns3-dev latest debug + sanitized (reusable-ns3-ci.yml; checks `ci / ns-latest debug`, `ci / ns-latest sanitized`, `ci / format`)
 .github/workflows/swarm-core-pin.yml   the swarm-core pin is one SHA and current (reusable-swarm-core-pin.yml; check `swarm-core / pin`)
 .github/workflows/benchmark-cell.yml   one benchmark cell at a pinned source_sha (reusable-benchmark-cell.yml, build mode); dispatched by ns3-campaign
+tools/check_configuration.py   docs/configuration.md has one row per core::Config field and its ns-3 attribute, with the type, default and range in the code (--self-test; `make api-surface`, check `api-surface`)
 tools/bench/campaigns/   campaign plans: smoke.yaml (the change-test smoke against the base), anchor.yaml (the anchor, generation bee-anchor-2)
 results/cells/<gen>/     the collected cells of each campaign that gates a release (bee-anchor-2: the v0.2.0 anchor, docs/benchmarks/v0.2.0-anchor.md; bee-anchor-w05c: a run recorded as not an anchor verdict, docs/benchmarks/bee-anchor-w05c.md; bee-anchor-w05e: the v1.0.0 anchor, docs/benchmarks/v1.0.0-anchor.md)
 results/cells/smoke-cost-seed-1/   smoke-shaped cells (no-op change test) that only seed the ns3-image check's cost estimate; they gate nothing
