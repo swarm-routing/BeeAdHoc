@@ -342,9 +342,15 @@ void RoutingProtocol::DropData(Ptr<const Packet> payload, const Ipv4Header& head
 void RoutingProtocol::Resume(Ipv4Address dest) {
     // The packets held for `dest`, oldest first, offered to routeOutput again:
     // sent on a forager, held again (keeping their first enqueue time) or
-    // dropped.
+    // dropped. When a trace sink takes the node down on the way, the rest of
+    // them, no longer in the queue it flushed, are dropped here.
+    const uint64_t downs = m_downs;
     for (DeferredPacket& e : GetDeferredQueue()->Release(dest)) {
         if (!m_router) return;
+        if (m_downs != downs) {
+            DropData(e.packet, e.header, e.ecb);
+            continue;
+        }
         const core::DataDecision d = m_router->routeOutput(
             ToNodeAddress(dest), core::ForagerType::Energy, TcpAckForCore(e.packet, e.header));
         if (d.action == RouteAction::Unicast && !d.route.empty()) {
@@ -414,7 +420,12 @@ bool RoutingProtocol::RouteInput(Ptr<const Packet> p, const Ipv4Header& header,
     Ptr<Packet> payload = StripRouteTrailer(p, header.GetProtocol(), at->size);
     if (local) {
         // INPUT chain: the core keeps its foragers, then the packet goes up.
+        const uint64_t downs = m_downs;
         m_router->deliverData(trailer, core::ForagerType::Energy);
+        if (m_downs != downs) {  // a trace sink took the node down
+            DropData(payload, header, ecb);
+            return true;
+        }
         Ipv4Header up = header;
         up.SetPayloadSize(payload->GetSize());
         if (lcb.IsNull()) return false;
@@ -436,10 +447,12 @@ void RoutingProtocol::OnLinkFailure(Ipv4Address neighbor) {
 }
 
 void RoutingProtocol::DoNodeShutdown() {
+    ++m_downs;
     if (m_router) m_router->clear();
 }
 
 void RoutingProtocol::DoNodeCrash() {
+    ++m_downs;
     if (m_router) m_router->clear();
 }
 

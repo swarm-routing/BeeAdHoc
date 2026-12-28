@@ -62,7 +62,8 @@ public:
     /// as a route change toward its destination through route.front(), and the
     /// store's footprint after each change (see footprint()). Each call here
     /// changes the store first and reports afterwards, in the order of the
-    /// changes, so an observer may call the store again.
+    /// changes. An observer must not call the store back, except that the
+    /// router's clear() may; the store tolerates any call.
     explicit ForagerStore(const Config& config, swarm::core::IRouterObserver* observer = nullptr);
 
     /// Stores `f` for `dest`. A full array drops its oldest forager, or, with

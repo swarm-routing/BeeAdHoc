@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace beeadhoc::core::test {
@@ -286,6 +287,26 @@ private:
     bool inside_ = false;
 };
 
+/// Runs `end` once, at the `nth` report of the kind `on`.
+struct LifeEnder : IRouterObserver {
+    int on = -1;
+    int nth = 0;
+    std::function<void()> end;
+
+    void onControlReceived(std::uint8_t, std::uint32_t) override { hear(0); }
+    void onControlSent(std::uint8_t, bool, std::uint32_t) override { hear(1); }
+    void onRouteChanged(NodeAddress, NodeAddress, bool) override { hear(2); }
+    void onDataDecision(NodeAddress, RouteAction) override { hear(3); }
+    void onStateSize(std::uint32_t, std::uint32_t) override { hear(4); }
+
+private:
+    void hear(int kind) {
+        if (kind != on || !end || --nth != 0) return;
+        const auto run = std::exchange(end, nullptr);
+        run();
+    }
+};
+
 Forager through(NodeAddress hop, Time created = 0.0, bool own = true) {
     return Forager{{hop, 9}, 0, 0, created, own};
 }
@@ -413,6 +434,87 @@ void TestObserverReentryRouter(Checker& c) {
     rec.onSent = nullptr;
     c.check(ready == 3, "the search for 5 was answered");
     c.check(clock.pendingCancellable() == 2, "an ended search leaves no resend timer");
+
+    // A callback takes the node down, or down and up, at each report a call
+    // makes: the call stops there. Nothing of the old life is stored, sent or
+    // released, and a search the new life began stays.
+    Config chatty = config;
+    chatty.swarmSize = 2;
+    chatty.piggybackOnTcpAcksOnly = false;
+    constexpr int kReports = 5;  // ControlRx, ControlTx, RouteChanged, DataDecision, StateSize
+    std::array<int, kReports> took{};
+    for (const bool restart : {false, true})
+        for (int call = 0; call < 6; ++call)
+            for (int on = 0; on < kReports; ++on)
+                for (int nth = 1; nth <= 6; ++nth) {
+                    EventQueue timers;
+                    LifeEnder ender;
+                    int sent = 0;
+                    int released = 0;
+                    Router node(
+                        0, chatty, timers, rng, timers, energy,
+                        [&](const ScoutDecision&) { ++sent; }, [&](NodeAddress) { ++released; },
+                        &ender);
+                    node.setSwarmSink([&](const SwarmDecision&) { ++sent; });
+                    const RouteTrailer in{{3, 1, 0}, 0, RouteTrailer::Piggyback{{3, 1, 0}, 0}};
+                    node.onScout(returned(4, 1), 1);
+                    if (call == 0) node.deliverData(in, kEnergy);  // a foreign one to carry
+                    if (call == 3)
+                        for (int i = 0; i < 2; ++i)
+                            node.deliverData({{3, 1, 0}, 0, std::nullopt}, kEnergy);
+                    sent = released = 0;
+                    ender.on = on;
+                    ender.nth = nth;
+                    ender.end = [&] {
+                        node.clear();
+                        if (restart) {
+                            node.start();
+                            node.routeOutput(3, kEnergy);  // a search of the new life
+                        }
+                        sent = released = 0;  // counted from here
+                    };
+                    RouteTrailer through{{3, 0, 4}, 0, std::nullopt};
+                    switch (call) {
+                    case 0: {
+                        const auto d = node.routeOutput(3, kEnergy);
+                        c.check(ender.end || d.action == RouteAction::Drop,
+                                "its packet is dropped");
+                        break;
+                    }
+                    case 1: {
+                        const auto d = node.routeOutput(9, kEnergy);  // starts a search
+                        c.check(ender.end || d.action == RouteAction::Drop,
+                                "its packet is dropped");
+                        break;
+                    }
+                    case 2: {
+                        const NodeAddress next = node.forwardData(through);
+                        c.check(ender.end || next == swarm::core::kInvalidAddress,
+                                "the packet in transit is dropped");
+                        break;
+                    }
+                    case 3:
+                        node.deliverData({{3, 1, 0}, 0, std::nullopt}, kEnergy);
+                        break;
+                    case 4:
+                        node.onScout(returned(3, 2), 1);
+                        break;
+                    default:
+                        node.onSwarm({3, 0, kEnergy, {3, 1, 0}, {{{0, 1, 3}, 0}, {{0, 2, 3}, 0}}},
+                                     1);
+                    }
+                    if (ender.end) continue;  // the call makes fewer of these reports
+                    ++took[static_cast<std::size_t>(on)];
+                    const std::string at = "call " + std::to_string(call) + ", report " +
+                                           std::to_string(on) + " no. " + std::to_string(nth) +
+                                           (restart ? ", down and up" : ", down");
+                    c.check(node.foragers().destinations() == 0, at + ": nothing is stored");
+                    c.check(sent == 0 && released == 0, at + ": nothing is sent or released");
+                    c.check(node.searching(3) == restart, at + ": the new life's search stays");
+                    c.check(!node.searching(9), at + ": the old life's search is gone");
+                }
+    for (const int n : took)
+        c.check(n > 0, "every kind of report took the node down");
 
     // A callback clears the router while the MAXAGE timer collects: the timer
     // does not go on, and a restarted router has one, not two.

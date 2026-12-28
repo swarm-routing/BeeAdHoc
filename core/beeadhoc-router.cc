@@ -41,17 +41,20 @@ std::uint8_t Router::ownLevel() const {
 }
 
 DataDecision Router::decide(NodeAddress dest, DataDecision d) {
+    const std::uint64_t life = life_;
     if (observer_) observer_->onDataDecision(dest, d.action);
+    if (life != life_) return {RouteAction::Drop, {}, {}};
     return d;
 }
 
 void Router::emit(const ScoutDecision& d) {
+    const std::uint64_t life = life_;
     // DiscardPending is the adapter's cue to drop held packets, not a send.
     if (observer_ && d.message)
         observer_->onControlSent(static_cast<std::uint8_t>(d.message->mode),
                                  d.action == RouteAction::Broadcast,
                                  static_cast<std::uint32_t>(d.message->wireSize()));
-    sink_(d);
+    if (life == life_) sink_(d);
 }
 
 std::size_t Router::maxRouteNodes() const {
@@ -71,7 +74,10 @@ bool loopFree(const std::vector<NodeAddress>& route) {
 }  // namespace
 
 DataDecision Router::routeOutput(NodeAddress dest, ForagerType type, bool tcpAck) {
-    if (auto f = store_.take(dest, type, clock_.now(), rng_); f && !f->route.empty()) {
+    const std::uint64_t life = life_;
+    auto f = store_.take(dest, type, clock_.now(), rng_);
+    if (life != life_) return decide(dest, {RouteAction::Drop, {}, {}});
+    if (f && !f->route.empty()) {
         DataDecision d{RouteAction::Unicast, std::move(f->route), {}};
         d.trailer.route.reserve(d.route.size() + 1);
         d.trailer.route.push_back(self_);
@@ -90,6 +96,7 @@ DataDecision Router::routeOutput(NodeAddress dest, ForagerType type, bool tcpAck
             p.info = home->info;
             d.trailer.piggyback = std::move(p);
         }
+        if (life != life_) return decide(dest, {RouteAction::Drop, {}, {}});
         return decide(dest, std::move(d));
     }
     if (searches_.contains(dest)) return decide(dest, {RouteAction::Queue, {}, {}});
@@ -99,6 +106,7 @@ DataDecision Router::routeOutput(NodeAddress dest, ForagerType type, bool tcpAck
     // A TTL of 0 would never grow, so the ring could never give up: at least 1.
     search.ttl = std::max<std::uint8_t>(std::min(config_.initialScoutTtl, config_.maxScoutTtl), 1);
     sendScout(dest, search);
+    if (life != life_) return decide(dest, {RouteAction::Drop, {}, {}});
     return decide(dest, {RouteAction::Queue, {}, {}});
 }
 
@@ -113,8 +121,9 @@ NodeAddress Router::forwardData(RouteTrailer& trailer) {
     }
     // FORWARD chain (Listing 13.7): shift left 3 bits, write this host's level.
     trailer.info = pushInfo(trailer.info, ownLevel());
+    const std::uint64_t life = life_;
     if (observer_) observer_->onDataDecision(dest, RouteAction::Unicast);
-    return *(at + 1);
+    return life == life_ ? *(at + 1) : swarm::core::kInvalidAddress;
 }
 
 void Router::deliverData(const RouteTrailer& trailer, ForagerType type) {
@@ -122,7 +131,9 @@ void Router::deliverData(const RouteTrailer& trailer, ForagerType type) {
     if (route.size() < 2 || route.size() > maxRouteNodes() || route.back() != self_ ||
         !loopFree(route))
         return;
+    const std::uint64_t life = life_;
     if (observer_) observer_->onDataDecision(self_, RouteAction::Deliver);
+    if (life != life_) return;
     const NodeAddress source = route.front();
     const Time now = clock_.now();
 
@@ -138,6 +149,7 @@ void Router::deliverData(const RouteTrailer& trailer, ForagerType type) {
     foreign.created = now;
     foreign.own = false;
     store_.put(source, type, std::move(foreign), now, rng_);
+    if (life != life_) return;
 
     // A forager of this node's that rode home on the packet (§13.7.1): from
     // the source back to this node, so reversed it leads from here to the
@@ -154,9 +166,10 @@ void Router::deliverData(const RouteTrailer& trailer, ForagerType type) {
         mine.created = now;
         mine.own = true;
         store_.put(source, type, std::move(mine), now, rng_);
+        if (life != life_) return;
     }
     routeFound(source);
-    maybeSwarm(source, type);
+    if (life == life_) maybeSwarm(source, type);
 }
 
 void Router::maybeSwarm(NodeAddress source, ForagerType type) {
@@ -171,8 +184,10 @@ void Router::maybeSwarm(NodeAddress source, ForagerType type) {
     swarm.destination = source;
     swarm.type = type;
     const Time now = clock_.now();
+    const std::uint64_t life = life_;
     for (std::size_t i = 0; i < config_.swarmSize; ++i) {
         auto f = store_.takeForeign(source, type, now);  // the oldest first
+        if (life != life_) return;
         if (!f) break;
         // The swarm travels on its first forager's route (§13.7.3: "one
         // source-routed packet"; which route is a repo choice, #36).
@@ -193,15 +208,18 @@ void Router::maybeSwarm(NodeAddress source, ForagerType type) {
 }
 
 void Router::emitSwarm(const SwarmDecision& d) {
+    const std::uint64_t life = life_;
     if (observer_ && d.message)
         observer_->onControlSent(Swarm::kKind, false,
                                  static_cast<std::uint32_t>(d.message->wireSize()));
-    if (swarmSink_) swarmSink_(d);
+    if (swarmSink_ && life == life_) swarmSink_(d);
 }
 
 void Router::onSwarm(const Swarm& swarm, NodeAddress /*from*/) {
+    const std::uint64_t life = life_;
     if (observer_)
         observer_->onControlReceived(Swarm::kKind, static_cast<std::uint32_t>(swarm.wireSize()));
+    if (life != life_) return;
     const auto& route = swarm.route;
     if (route.size() < 2 || route.size() > maxRouteNodes() || route.front() != swarm.source ||
         route.back() != swarm.destination || swarm.foragers.size() > config_.swarmSize ||
@@ -229,6 +247,7 @@ void Router::onSwarm(const Swarm& swarm, NodeAddress /*from*/) {
         f.created = now;
         f.own = true;
         store_.put(swarm.source, swarm.type, std::move(f), now, rng_);
+        if (life != life_) return;
         any = true;
     }
     if (any) routeFound(swarm.source);
@@ -299,9 +318,11 @@ void Router::scheduleCollect() {
 }
 
 void Router::onScout(const Scout& scout, NodeAddress /*from*/) {
+    const std::uint64_t life = life_;
     if (observer_)
         observer_->onControlReceived(static_cast<std::uint8_t>(scout.mode),
                                      static_cast<std::uint32_t>(scout.wireSize()));
+    if (life != life_) return;
     if (scout.route.empty() || scout.route.front() != scout.source) return;
     if (scout.mode == ScoutMode::Forward)
         onForwardScout(scout);
@@ -367,8 +388,11 @@ void Router::onBackwardScout(const Scout& scout) {
     f.dances = rateForager(f.route.size(), f.info, config_);
     f.created = clock_.now();
     f.own = true;
-    for (std::size_t t = 0; t < kForagerTypes; ++t)
+    const std::uint64_t life = life_;
+    for (std::size_t t = 0; t < kForagerTypes; ++t) {
         store_.put(scout.destination, static_cast<ForagerType>(t), f, clock_.now(), rng_);
+        if (life != life_) return;
+    }
     // Any of the search's scouts answering ends it, an earlier ring's included.
     // RouteReady is called for every returned scout that stored foragers, also
     // one that arrives with no search out (a late answer to an earlier ring):
