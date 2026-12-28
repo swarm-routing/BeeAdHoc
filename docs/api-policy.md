@@ -70,8 +70,8 @@ the new record in the same pull request, and its title says what kind of
 change it is:
 
 - a line **added** only: an addition, `feat(core): …` (a minor);
-- a line **removed or changed**: a breaking change, `feat(core)!: …` or a
-  `BREAKING CHANGE:` footer (a major after 1.0);
+- a line **removed or changed**: a breaking change, `feat(core)!: …`
+  (a major after 1.0);
 - a deprecation adds `[[deprecated(…)]]` to a line. That changes the line but
   breaks no consumer, so it reads as the minor it is (see "Deprecation").
 
@@ -105,8 +105,9 @@ major after 1.0. v0.4.0 turned PG 460's own `fullArrayRejectsNew` and
 them on.
 
 Commit titles drive the bump (Commitizen, `.cz.toml`): `feat:` is a minor,
-`fix:` a patch, and a breaking change is marked `feat!:` / `fix!:` or with a
-`BREAKING CHANGE:` footer.
+`fix:` a patch, and a breaking change is marked `feat!:` / `fix!:`. A
+`BREAKING CHANGE:` footer in the PR's body explains the change but does not mark
+it: the squash commit on `main` takes the title, not the body.
 
 ## Deprecation
 
