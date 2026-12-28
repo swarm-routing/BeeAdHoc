@@ -36,6 +36,7 @@
 #include "ns3/inet-socket-address.h"
 #include "ns3/internet-stack-helper.h"
 #include "ns3/ipv4-address-helper.h"
+#include "ns3/ipv4-l3-protocol.h"
 #include "ns3/mobility-helper.h"
 #include "ns3/simple-device-energy-model.h"
 #include "ns3/simulator.h"
@@ -506,6 +507,7 @@ struct ChainRun {
     std::string kindForward, kindBackward, kindSwarm;
     Time downAt;                    ///< when Chain::downFrom took its node down
     uint32_t heldWhileDown = 0;     ///< foragers, searches and packets it held before Start
+    uint32_t strayFrames = 0;       ///< and IPv4 packets it sent at that instant, once down
     uint32_t heldAfterRestart = 0;  ///< and right after a Start from the same sink
 };
 
@@ -715,11 +717,18 @@ private:
             // Before any other event: what the interrupted call left behind.
             Simulator::ScheduleNow([this, held]() { m_run.heldAfterRestart = held(); });
         };
+        node->GetObject<Ipv4L3Protocol>()->TraceConnectWithoutContext(
+            "Tx", Callback<void, Ptr<const Packet>, Ptr<Ipv4>, uint32_t>(
+                      [this](Ptr<const Packet>, Ptr<Ipv4>, uint32_t) {
+                          if (!m_run.downAt.IsZero() && Simulator::Now() == m_run.downAt)
+                              ++m_run.strayFrames;
+                      }));
         const std::string& on = downFrom->on;
         const bool connected =
-            on == "ControlTx" ? p->TraceConnectWithoutContext(
-                                    on, Callback<void, uint8_t, bool, uint32_t>(
-                                            [report](uint8_t, bool, uint32_t) { report(); }))
+            on == "ControlTx" || on == "ScoutTx"
+                ? p->TraceConnectWithoutContext(
+                      on, Callback<void, uint8_t, bool, uint32_t>(
+                              [report](uint8_t, bool, uint32_t) { report(); }))
             : on == "ControlRx"
                 ? p->TraceConnectWithoutContext(on, Callback<void, uint8_t, uint32_t>(
                                                         [report](uint8_t, uint32_t) { report(); }))
@@ -1127,7 +1136,7 @@ public:
 private:
     void DoRun() override {
         for (const std::string on :
-             {"ControlTx", "ControlRx", "RouteChanged", "DataDecision", "StateSize"}) {
+             {"ControlTx", "ScoutTx", "ControlRx", "RouteChanged", "DataDecision", "StateSize"}) {
             uint32_t downs = 0;
             for (const uint32_t node : {0u, 1u, 3u}) {
                 for (const auto& [report, downFor] : std::vector<std::pair<uint32_t, double>>{
@@ -1147,6 +1156,7 @@ private:
                     std::ostringstream at;
                     at << on << " no. " << report << " at node " << node << ", down for " << downFor
                        << " s: ";
+                    NS_TEST_EXPECT_MSG_EQ(r.strayFrames, 0u, at.str() << "no stray frame");
                     NS_TEST_EXPECT_MSG_EQ(r.heldWhileDown, 0u, at.str() << "nothing kept");
                     NS_TEST_EXPECT_MSG_EQ(r.heldAfterRestart, 0u,
                                           at.str() << "nothing of the old life");
