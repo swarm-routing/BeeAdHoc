@@ -8,7 +8,9 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace beeadhoc::core::test {
@@ -256,6 +258,284 @@ void TestObserverStore(Checker& c) {
     full.put(5, ForagerType::Energy, f(3), 0.2, rng);
     c.check(quiet.changes.size() == heard && full.size(5, ForagerType::Energy) == 2,
             "a rejected forager is not reported");
+}
+
+namespace {
+
+/// Runs `onChange` or `onSent` from inside the event, one level deep: a trace
+/// callback that calls the core again.
+struct Reentrant : Recorder {
+    std::function<void(const Changed&)> onChange;
+    std::function<void()> onSent;
+
+    void onRouteChanged(NodeAddress d, NodeAddress h, bool a) override {
+        Recorder::onRouteChanged(d, h, a);
+        if (onChange) once([&] { onChange({d, h, a}); });
+    }
+    void onControlSent(std::uint8_t k, bool b, std::uint32_t n) override {
+        Recorder::onControlSent(k, b, n);
+        if (onSent) once(onSent);
+    }
+
+private:
+    void once(const std::function<void()>& f) {
+        if (inside_) return;
+        inside_ = true;
+        f();
+        inside_ = false;
+    }
+    bool inside_ = false;
+};
+
+/// Runs `end` once, at the `nth` report of the kind `on`.
+struct LifeEnder : IRouterObserver {
+    int on = -1;
+    int nth = 0;
+    std::function<void()> end;
+
+    void onControlReceived(std::uint8_t, std::uint32_t) override { hear(0); }
+    void onControlSent(std::uint8_t, bool, std::uint32_t) override { hear(1); }
+    void onRouteChanged(NodeAddress, NodeAddress, bool) override { hear(2); }
+    void onDataDecision(NodeAddress, RouteAction) override { hear(3); }
+    void onStateSize(std::uint32_t, std::uint32_t) override { hear(4); }
+
+private:
+    void hear(int kind) {
+        if (kind != on || !end || --nth != 0) return;
+        const auto run = std::exchange(end, nullptr);
+        run();
+    }
+};
+
+Forager through(NodeAddress hop, Time created = 0.0, bool own = true) {
+    return Forager{{hop, 9}, 0, 0, created, own};
+}
+
+}  // namespace
+
+// Each walk of the store reports a removal to an observer that changes the
+// store: the sanitizer build (core.yml) sees an iterator kept across the call.
+void TestObserverReentry(Checker& c) {
+    constexpr auto kEnergy = ForagerType::Energy;
+    Config config;
+    config.foragerArraySize = 3;
+    config.fullArrayRejectsNew = false;
+    config.maxDestinations = 2;
+    config.garbageProbability = 0.0;
+    SeededRng rng(1);
+    // Two destinations, 5 with three foragers and 6 with one, all through 1.
+    auto fill = [&](ForagerStore& store) {
+        for (int i = 0; i < 3; ++i)
+            store.put(5, kEnergy, through(1), 0.0, rng);
+        store.put(6, kEnergy, through(1), 0.1, rng);
+    };
+    // Runs `walk` on a filled store whose observer clears it at each removal.
+    auto clearedDuring = [&](auto walk) {
+        Reentrant rec;
+        ForagerStore store(config, &rec);
+        fill(store);
+        rec.changes.clear();
+        rec.onChange = [&](const Changed& ch) {
+            if (!ch.added) store.clear();
+        };
+        walk(store);
+        c.check(store.destinations() == 0, "the callback's clear holds");
+        return count(rec.changes, false);
+    };
+    c.check(clearedDuring([&](ForagerStore& s) {
+                c.check(s.eraseFirstHop(1) == 4, "eraseFirstHop counts its own removals");
+            }) == 4,
+            "eraseFirstHop: each forager reported once");
+    c.check(clearedDuring([&](ForagerStore& s) { s.collect(config.maxAge + 1.0); }) == 4,
+            "collect: each forager reported once");
+    c.check(clearedDuring([&](ForagerStore& s) { s.clear(); }) == 4,
+            "clear: each forager reported once");
+    // The cap evicts 5 (three), the callback clears 6 and the new 7.
+    c.check(clearedDuring([&](ForagerStore& s) { s.put(7, kEnergy, through(1), 0.2, rng); }) == 5,
+            "put at the destination cap: each forager reported once");
+    // The array cap drops one of 5's, the callback the other two, the new one and 6's.
+    c.check(clearedDuring([&](ForagerStore& s) { s.put(5, kEnergy, through(1), 0.2, rng); }) == 5,
+            "put at the array cap: each forager reported once");
+    c.check(clearedDuring([&](ForagerStore& s) {
+                c.check(s.take(5, kEnergy, config.foragerLifetime + 1.0, rng).has_value(),
+                        "take: past its lifetime, the last one is still used");
+            }) == 4,
+            "take: each forager reported once");
+    // take() discards an expired forager, then copies one that still dances:
+    // the removal is reported on that path too.
+    {
+        struct FirstPick : swarm::core::IRng {
+            double uniform() override { return 0.0; }
+            int uniformInt(int) override { return 0; }
+        } first;
+        Reentrant rec;
+        ForagerStore store(config, &rec);
+        store.put(5, kEnergy, through(1), 0.0, rng);
+        Forager young = through(2, 9.0);
+        young.dances = 2;
+        store.put(5, kEnergy, young, 9.0, rng);
+        rec.changes.clear();
+        rec.onChange = [&](const Changed&) { store.clear(); };
+        const auto f = store.take(5, kEnergy, 9.5, first);
+        c.check(f && f->route == young.route && f->dances == 1, "take: the young one dances");
+        c.check(count(rec.changes, false) == 2 && rec.changes[0].nextHop == 1,
+                "take: the discarded one is reported, then the cleared one");
+        c.check(store.destinations() == 0, "take: the callback's clear holds");
+    }
+    // What a callback stores while the store is cleared stays.
+    Reentrant rec;
+    ForagerStore store(config, &rec);
+    fill(store);
+    rec.onChange = [&](const Changed& ch) {
+        if (!ch.added) store.put(8, kEnergy, through(2), 0.3, rng);
+    };
+    store.clear();
+    c.check(store.destinations() == 1 && store.size(8, kEnergy) == 3,
+            "clear: what the callback stored stays");
+}
+
+void TestObserverReentryRouter(Checker& c) {
+    constexpr auto kEnergy = ForagerType::Energy;
+    const Config config;
+    EventQueue clock;
+    SeededRng rng(1);
+    FixedEnergy energy;
+    Reentrant rec;
+    int ready = 0;
+    Router router(
+        0, config, clock, rng, clock, energy, [](const ScoutDecision&) {},
+        [&](NodeAddress) { ++ready; }, &rec);
+    auto returned = [](NodeAddress dest, std::uint32_t id) {
+        Scout s;
+        s.mode = ScoutMode::Backward;
+        s.source = 0;
+        s.destination = dest;
+        s.id = id;
+        s.route = {0, 1, dest};
+        return s;
+    };
+    router.onScout(returned(3, 100), 1);
+    router.onScout(returned(4, 101), 1);
+    // A failed link: the callback sends a packet at once, which uses foragers up.
+    rec.onChange = [&](const Changed& ch) {
+        if (ch.added) return;
+        for (int i = 0; i < 20; ++i)
+            router.routeOutput(ch.dest, kEnergy);
+    };
+    c.check(router.onLinkFailure(1) == 6, "both destinations' foragers go");
+    rec.onChange = nullptr;
+    c.check(router.routeOutput(3, kEnergy).action == RouteAction::Queue, "no route is left");
+    c.check(clock.pendingCancellable() == 2, "a search for 3 and one for 4");
+
+    // The scout's own send is answered from inside the callback: the search
+    // it belongs to has ended when the send returns, and no timer is left.
+    rec.onSent = [&] { router.onScout(returned(5, 102), 1); };
+    router.routeOutput(5, kEnergy);
+    rec.onSent = nullptr;
+    c.check(ready == 3, "the search for 5 was answered");
+    c.check(clock.pendingCancellable() == 2, "an ended search leaves no resend timer");
+
+    // A callback takes the node down, or down and up, at each report a call
+    // makes: the call stops there. Nothing of the old life is stored, sent or
+    // released, and a search the new life began stays.
+    Config chatty = config;
+    chatty.swarmSize = 2;
+    chatty.piggybackOnTcpAcksOnly = false;
+    constexpr int kReports = 5;  // ControlRx, ControlTx, RouteChanged, DataDecision, StateSize
+    std::array<int, kReports> took{};
+    for (const bool restart : {false, true})
+        for (int call = 0; call < 6; ++call)
+            for (int on = 0; on < kReports; ++on)
+                for (int nth = 1; nth <= 6; ++nth) {
+                    EventQueue timers;
+                    LifeEnder ender;
+                    int sent = 0;
+                    int released = 0;
+                    Router node(
+                        0, chatty, timers, rng, timers, energy,
+                        [&](const ScoutDecision&) { ++sent; }, [&](NodeAddress) { ++released; },
+                        &ender);
+                    node.setSwarmSink([&](const SwarmDecision&) { ++sent; });
+                    const RouteTrailer in{{3, 1, 0}, 0, RouteTrailer::Piggyback{{3, 1, 0}, 0}};
+                    node.onScout(returned(4, 1), 1);
+                    if (call == 0) node.deliverData(in, kEnergy);  // a foreign one to carry
+                    if (call == 3)
+                        for (int i = 0; i < 2; ++i)
+                            node.deliverData({{3, 1, 0}, 0, std::nullopt}, kEnergy);
+                    sent = released = 0;
+                    ender.on = on;
+                    ender.nth = nth;
+                    ender.end = [&] {
+                        node.clear();
+                        if (restart) {
+                            node.start();
+                            node.routeOutput(3, kEnergy);  // a search of the new life
+                        }
+                        sent = released = 0;  // counted from here
+                    };
+                    RouteTrailer through{{3, 0, 4}, 0, std::nullopt};
+                    switch (call) {
+                    case 0: {
+                        const auto d = node.routeOutput(3, kEnergy);
+                        c.check(ender.end || d.action == RouteAction::Drop,
+                                "its packet is dropped");
+                        break;
+                    }
+                    case 1: {
+                        const auto d = node.routeOutput(9, kEnergy);  // starts a search
+                        c.check(ender.end || d.action == RouteAction::Drop,
+                                "its packet is dropped");
+                        break;
+                    }
+                    case 2: {
+                        const NodeAddress next = node.forwardData(through);
+                        c.check(ender.end || next == swarm::core::kInvalidAddress,
+                                "the packet in transit is dropped");
+                        break;
+                    }
+                    case 3:
+                        node.deliverData({{3, 1, 0}, 0, std::nullopt}, kEnergy);
+                        break;
+                    case 4:
+                        node.onScout(returned(3, 2), 1);
+                        break;
+                    default:
+                        node.onSwarm({3, 0, kEnergy, {3, 1, 0}, {{{0, 1, 3}, 0}, {{0, 2, 3}, 0}}},
+                                     1);
+                    }
+                    if (ender.end) continue;  // the call makes fewer of these reports
+                    ++took[static_cast<std::size_t>(on)];
+                    const std::string at = "call " + std::to_string(call) + ", report " +
+                                           std::to_string(on) + " no. " + std::to_string(nth) +
+                                           (restart ? ", down and up" : ", down");
+                    c.check(node.foragers().destinations() == 0, at + ": nothing is stored");
+                    c.check(sent == 0 && released == 0, at + ": nothing is sent or released");
+                    c.check(node.searching(3) == restart, at + ": the new life's search stays");
+                    c.check(!node.searching(9), at + ": the old life's search is gone");
+                }
+    for (const int n : took)
+        c.check(n > 0, "every kind of report took the node down");
+
+    // A callback clears the router while the MAXAGE timer collects: the timer
+    // does not go on, and a restarted router has one, not two.
+    for (const bool restart : {false, true}) {
+        EventQueue timers;
+        Reentrant cleared;
+        bool ran = false;
+        Router node(
+            0, config, timers, rng, timers, energy, [](const ScoutDecision&) {}, [](NodeAddress) {},
+            &cleared);
+        node.onScout(returned(3, 103), 1);
+        cleared.onChange = [&](const Changed& ch) {
+            if (ch.added || ran) return;
+            ran = true;
+            node.clear();
+            if (restart) node.start();
+        };
+        timers.runUntil(config.maxAge * 2 + 1.0);
+        c.check(ran, "the collector removed the foragers");
+        c.check(timers.scheduled() == (restart ? 1u : 0u), "collector timers after a clear");
+    }
 }
 
 }  // namespace beeadhoc::core::test

@@ -270,18 +270,21 @@ void RoutingProtocol::DoInitialize() {
     m_router = std::make_unique<core::Router>(
         self, *m_config, m_clock, Rng(), Timers(), m_energy,
         [this](const core::ScoutDecision& d) {
+            const uint64_t downs = m_downs;
             if (d.message) {
                 m_scoutTx(static_cast<uint8_t>(d.message->mode),
                           d.action == swarm::core::RouteAction::Broadcast, d.message->info);
             }
+            if (m_downs != downs) return;  // a trace sink took the node down
             const bool done = Execute(d, MakeScoutPacket);
             NS_ASSERT_MSG(done, "the BeeAdHoc core sends scouts or DiscardPending only");
             (void)done;
         },
         [this](swarm::core::NodeAddress dest) { Resume(ToIpv4Address(dest)); }, &Observer());
     m_router->setSwarmSink([this](const core::SwarmDecision& d) {
+        const uint64_t downs = m_downs;
         if (d.message) m_swarmTx(static_cast<uint32_t>(d.message->foragers.size()));
-        Execute(d, MakeSwarmPacket);
+        if (m_downs == downs) Execute(d, MakeSwarmPacket);
     });
     SwarmRoutingBase::DoInitialize();
 }
@@ -342,11 +345,14 @@ void RoutingProtocol::DropData(Ptr<const Packet> payload, const Ipv4Header& head
 void RoutingProtocol::Resume(Ipv4Address dest) {
     // The packets held for `dest`, oldest first, offered to routeOutput again:
     // sent on a forager, held again (keeping their first enqueue time) or
-    // dropped.
+    // dropped. A trace sink may take the node down on the way: the rest, no
+    // longer in the queue that flushed, are lost with it.
+    const uint64_t downs = m_downs;
     for (DeferredPacket& e : GetDeferredQueue()->Release(dest)) {
-        if (!m_router) return;
+        if (!m_router || m_downs != downs) return;
         const core::DataDecision d = m_router->routeOutput(
             ToNodeAddress(dest), core::ForagerType::Energy, TcpAckForCore(e.packet, e.header));
+        if (m_downs != downs) return;
         if (d.action == RouteAction::Unicast && !d.route.empty()) {
             SendData(e.packet, e.header, d.trailer, ToIpv4Address(d.route.front()), e.ucb);
         } else if (d.action == RouteAction::Queue) {
@@ -361,6 +367,10 @@ bool RoutingProtocol::RouteInput(Ptr<const Packet> p, const Ipv4Header& header,
                                  Ptr<const NetDevice> idev, const UnicastForwardCallback& ucb,
                                  const MulticastForwardCallback& mcb,
                                  const LocalDeliverCallback& lcb, const ErrorCallback& ecb) {
+    // Moves when a trace sink takes the node down during a call of the core.
+    // The packet is then lost without the error callback: a node up again
+    // would answer it with an ICMP error, and look for a route for that.
+    const uint64_t downs = m_downs;
     const Ipv4Address dst = header.GetDestination();
     Ptr<Ipv4> ipv4 = idev ? idev->GetNode()->GetObject<Ipv4>() : nullptr;
     bool control = false;
@@ -392,6 +402,7 @@ bool RoutingProtocol::RouteInput(Ptr<const Packet> p, const Ipv4Header& header,
         own.SetTtl(header.GetTtl() + 1);
         const core::DataDecision d = m_router->routeOutput(
             ToNodeAddress(dst), core::ForagerType::Energy, TcpAckForCore(p, header));
+        if (m_downs != downs) return true;
         if (d.action == RouteAction::Unicast && !d.route.empty()) {
             SendData(p, own, d.trailer, ToIpv4Address(d.route.front()), ucb);
         } else if (d.action == RouteAction::Queue) {
@@ -415,6 +426,7 @@ bool RoutingProtocol::RouteInput(Ptr<const Packet> p, const Ipv4Header& header,
     if (local) {
         // INPUT chain: the core keeps its foragers, then the packet goes up.
         m_router->deliverData(trailer, core::ForagerType::Energy);
+        if (m_downs != downs) return true;
         Ipv4Header up = header;
         up.SetPayloadSize(payload->GetSize());
         if (lcb.IsNull()) return false;
@@ -423,6 +435,7 @@ bool RoutingProtocol::RouteInput(Ptr<const Packet> p, const Ipv4Header& header,
     }
     // FORWARD chain: the core writes this node's level and names the next hop.
     const swarm::core::NodeAddress next = m_router->forwardData(trailer);
+    if (m_downs != downs) return true;
     if (next == swarm::core::kInvalidAddress) {
         DropData(payload, header, ecb);
         return true;
@@ -436,10 +449,12 @@ void RoutingProtocol::OnLinkFailure(Ipv4Address neighbor) {
 }
 
 void RoutingProtocol::DoNodeShutdown() {
+    ++m_downs;
     if (m_router) m_router->clear();
 }
 
 void RoutingProtocol::DoNodeCrash() {
+    ++m_downs;
     if (m_router) m_router->clear();
 }
 

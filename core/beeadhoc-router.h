@@ -76,7 +76,11 @@ public:
     /// Queue and Drop; forwardData's Unicast and Drop; deliverData's Deliver,
     /// toward the packet's destination) and the forager store's
     /// footprint when it changes. It never alters a decision or draws from
-    /// `rng`, so a fixed seed behaves the same with and without one.
+    /// `rng`, so a fixed seed behaves the same with and without one. A report
+    /// may take the node down or up (clear(), start()): the call that made it
+    /// then stops there, storing, sending and releasing nothing more, and
+    /// routeOutput and forwardData have their packet dropped. An observer must
+    /// make no other call; the router tolerates one.
     Router(NodeAddress self, const Config& config, swarm::core::IClock& clock,
            swarm::core::IRng& rng, swarm::core::ITimerScheduler& timers,
            const swarm::core::IEnergyProvider& energy, Sink sink, RouteReady routeReady,
@@ -195,7 +199,7 @@ private:
     std::uint32_t nextScoutId_ = 1;
     /// Moved by clear() and start(): a relay or collector timer scheduled
     /// under an earlier one does nothing (ITimerScheduler::schedule has no
-    /// cancel).
+    /// cancel), and a call whose report moved it stops.
     std::uint64_t life_ = 0;
 };
 
