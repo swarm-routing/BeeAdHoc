@@ -50,6 +50,8 @@ void TestLifecycle(Checker& c);
 void TestObserverEvents(Checker& c);
 void TestObserverReadOnly(Checker& c);
 void TestObserverStore(Checker& c);
+void TestObserverReentry(Checker& c);
+void TestObserverReentryRouter(Checker& c);
 
 struct NamedTest {
     const char* name;

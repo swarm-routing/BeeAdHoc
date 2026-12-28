@@ -56,20 +56,26 @@ ForagerStore::Footprint ForagerStore::footprint() const {
     return f;
 }
 
-void ForagerStore::added(NodeAddress dest, const Forager& f) {
+void ForagerStore::note(Changes& changes, NodeAddress dest, const Forager& f, bool added) const {
     if (observer_)
-        observer_->onRouteChanged(
-            dest, f.route.empty() ? swarm::core::kInvalidAddress : f.route.front(), true);
+        changes.push_back(
+            {dest, f.route.empty() ? swarm::core::kInvalidAddress : f.route.front(), added});
 }
 
-void ForagerStore::removed(NodeAddress dest, const Forager& f) {
-    if (observer_)
-        observer_->onRouteChanged(
-            dest, f.route.empty() ? swarm::core::kInvalidAddress : f.route.front(), false);
+void ForagerStore::noteRemoved(Changes& changes, NodeAddress dest, const Entry& entry) const {
+    for (const auto& array : entry.arrays)
+        for (const Forager& old : array)
+            note(changes, dest, old, false);
 }
 
-void ForagerStore::reportState() {
+void ForagerStore::reportChanges(const Changes& changes) {
+    for (const Change& c : changes)
+        observer_->onRouteChanged(c.dest, c.nextHop, c.added);
+}
+
+void ForagerStore::report(const Changes& changes) {
     if (!observer_) return;
+    reportChanges(changes);
     const Footprint now = footprint();
     if (reportedAny_ && now.entries == reported_.entries && now.bytes == reported_.bytes) return;
     reported_ = now;
@@ -79,15 +85,14 @@ void ForagerStore::reportState() {
 
 void ForagerStore::put(NodeAddress dest, ForagerType type, Forager f, Time now,
                        swarm::core::IRng& rng) {
+    Changes changes;
     auto it = entries_.find(dest);
     if (it == entries_.end()) {
         if (entries_.size() >= std::max<std::size_t>(config_.maxDestinations, 1)) {
             auto lru = std::min_element(
                 entries_.begin(), entries_.end(),
                 [](const auto& a, const auto& b) { return a.second.lastUsed < b.second.lastUsed; });
-            for (const auto& array : lru->second.arrays)
-                for (const Forager& old : array)
-                    removed(lru->first, old);
+            noteRemoved(changes, lru->first, lru->second);
             entries_.erase(lru);
         }
         it = entries_.emplace(dest, Entry{}).first;
@@ -95,25 +100,26 @@ void ForagerStore::put(NodeAddress dest, ForagerType type, Forager f, Time now,
     auto& array = it->second.arrays[static_cast<std::size_t>(type)];
     const bool full = array.size() >= std::max<std::size_t>(config_.foragerArraySize, 1);
     if (full && !config_.fullArrayRejectsNew) {
-        removed(dest, array.front());
+        note(changes, dest, array.front(), false);
         array.erase(array.begin());
     }
     if (!full || !config_.fullArrayRejectsNew) {
-        added(dest, f);
+        note(changes, dest, f, true);
         array.push_back(std::move(f));
     }
     it->second.lastUsed = now;
 
     if (config_.garbageProbability >= 1.0 ||
         (config_.garbageProbability > 0.0 && rng.uniform() < config_.garbageProbability))
-        collect(now);
-    reportState();
+        collect(now, changes);
+    report(changes);
 }
 
 std::optional<Forager> ForagerStore::take(NodeAddress dest, ForagerType type, Time now,
                                           swarm::core::IRng& rng) {
     auto it = entries_.find(dest);
     if (it == entries_.end()) return std::nullopt;
+    Changes changes;
     it->second.lastUsed = now;
     auto& array = it->second.arrays[static_cast<std::size_t>(type)];
     while (!array.empty()) {
@@ -129,16 +135,19 @@ std::optional<Forager> ForagerStore::take(NodeAddress dest, ForagerType type, Ti
         const Time age = now - at->created;
         if (at->dances > 0 && age < config_.foragerDanceTime) {
             --at->dances;
-            return *at;
+            Forager copy = *at;
+            // Any expired ones discarded on the way; no footprint report here.
+            reportChanges(changes);
+            return copy;
         }
         Forager used = std::move(*at);
         array.erase(at);
-        removed(dest, used);
+        note(changes, dest, used, false);
         if (age > config_.foragerLifetime && !array.empty()) continue;
-        reportState();
+        report(changes);
         return used;
     }
-    reportState();
+    report(changes);
     return std::nullopt;
 }
 
@@ -153,18 +162,20 @@ std::optional<Forager> ForagerStore::takeForeign(NodeAddress dest, ForagerType t
     it->second.lastUsed = now;
     Forager home = std::move(*at);
     array.erase(at);
-    removed(dest, home);
-    reportState();
+    Changes changes;
+    note(changes, dest, home, false);
+    report(changes);
     return home;
 }
 
 std::size_t ForagerStore::eraseFirstHop(NodeAddress neighbor) {
+    Changes changes;
     std::size_t n = 0;
     for (auto& [dest, entry] : entries_) {
         for (auto& array : entry.arrays) {
             for (auto it = array.begin(); it != array.end();) {
                 if (!it->route.empty() && it->route.front() == neighbor) {
-                    removed(dest, *it);
+                    note(changes, dest, *it, false);
                     it = array.erase(it);
                     ++n;
                 } else {
@@ -174,32 +185,34 @@ std::size_t ForagerStore::eraseFirstHop(NodeAddress neighbor) {
         }
     }
     // A destination left with no forager stays until MAXAGE collects it.
-    if (n > 0) reportState();
+    if (n > 0) report(changes);
     return n;
 }
 
 void ForagerStore::collect(Time now) {
+    Changes changes;
+    collect(now, changes);
+    report(changes);
+}
+
+void ForagerStore::collect(Time now, Changes& changes) {
     for (auto it = entries_.begin(); it != entries_.end();) {
         if (now - it->second.lastUsed > config_.maxAge) {
-            for (const auto& array : it->second.arrays)
-                for (const Forager& old : array)
-                    removed(it->first, old);
+            noteRemoved(changes, it->first, it->second);
             it = entries_.erase(it);
         } else {
             ++it;
         }
     }
-    reportState();
 }
 
 void ForagerStore::clear() {
     if (entries_.empty()) return;
+    Changes changes;
     for (const auto& [dest, entry] : entries_)
-        for (const auto& array : entry.arrays)
-            for (const Forager& old : array)
-                removed(dest, old);
+        noteRemoved(changes, dest, entry);
     entries_.clear();
-    reportState();
+    report(changes);
 }
 
 std::size_t ForagerStore::size(NodeAddress dest, ForagerType type) const {

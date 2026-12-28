@@ -264,10 +264,13 @@ void Router::sendScout(NodeAddress dest, Search& search) {
     s.ttl = search.ttl;
     s.route = {self_};
     seen_.record(self_, s.id);  // its own scout echoed back is a repeat
-    emit(ScoutDecision::broadcast(std::move(s)));
     const std::uint32_t id = search.id;
-    search.resend = timers_.scheduleCancellable(config_.scoutResendInterval,
-                                                [this, dest, id] { onResendTimer(dest, id); });
+    emit(ScoutDecision::broadcast(std::move(s)));
+    // The observer or the sink may have ended the search: look it up again.
+    const auto it = searches_.find(dest);
+    if (it == searches_.end() || it->second.id != id) return;
+    it->second.resend = timers_.scheduleCancellable(config_.scoutResendInterval,
+                                                    [this, dest, id] { onResendTimer(dest, id); });
 }
 
 void Router::onResendTimer(NodeAddress dest, std::uint32_t id) {
