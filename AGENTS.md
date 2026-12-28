@@ -7,7 +7,7 @@ before changing anything. Org-wide conventions:
 
 ## What this repo is
 
-**Status: `core/` and `ns3/` in progress (Phase 4, #36, #47).** The core's first slice, route discovery (scouts with the seen list and the expanding ring, the three-type forager arrays, the Listing 13.15 rating, the `MAXAGE` collector, the scout wire header), builds and tests on its own and inside ns-3 as the contrib module `beeadhoc`, whose adapter carries it out on swarm-core's `SwarmRoutingBase`; the core reports through swarm-core's optional `IRouterObserver*` (scouts sent and received by kind and bytes, forager adds and removes as route changes, `routeOutput` decisions, the forager store's footprint; `kKindNames` in `beeadhoc-scout.h`, #54) and the adapter hands it the base's observer; the core's data path (`RouteTrailer`: the source-route trailer as a versioned POD, FORWARD-chain levels, the INPUT chain's foreign foragers, piggybacking), swarms (Listing 13.30, `beeadhoc-swarm.*`) and link failure (`onLinkFailure`) are in, and the adapter carries them all out (#36's four slices, #47); the gates come next (#41, #47).
+**Status: `core/` and `ns3/` are built and released, latest in v0.4.0 (#36, #47); both anchors missed ([`v0.2.0-anchor.md`](docs/benchmarks/v0.2.0-anchor.md), [`v1.0.0-anchor.md`](docs/benchmarks/v1.0.0-anchor.md)), so no number from here counts as a benchmark result; what v1.0.0 still needs is in [`docs/roadmap.md`](docs/roadmap.md).** The core's first slice, route discovery (scouts with the seen list and the expanding ring, the three-type forager arrays, the Listing 13.15 rating, the `MAXAGE` collector, the scout wire header), builds and tests on its own and inside ns-3 as the contrib module `beeadhoc`, whose adapter carries it out on swarm-core's `SwarmRoutingBase`; the core reports through swarm-core's optional `IRouterObserver*` (scouts sent and received by kind and bytes, forager adds and removes as route changes, `routeOutput` decisions, the forager store's footprint; `kKindNames` in `beeadhoc-scout.h`, #54) and the adapter hands it the base's observer; the core's data path (`RouteTrailer`: the source-route trailer as a versioned POD, FORWARD-chain levels, the INPUT chain's foreign foragers, piggybacking), swarms (Listing 13.30, `beeadhoc-swarm.*`) and link failure (`onLinkFailure`) are in, and the adapter carries them all out (#36's four slices, #47).
 
 BeeAdHoc, the honeybee-inspired routing protocol of Wedde & Farooq (2005),
 in the version the PG 460 report's Linux kernel module specifies (chs. 12–13,
@@ -44,6 +44,7 @@ docs/       fidelity.md: the fidelity sheet (#13), every row against PG 460's Li
 .github/workflows/ns3.yml    ns3/ in ns3-dev latest debug + sanitized (reusable-ns3-ci.yml; checks `ci / ns-latest debug`, `ci / ns-latest sanitized`, `ci / format`)
 .github/workflows/swarm-core-pin.yml   the swarm-core pin is one SHA and current (reusable-swarm-core-pin.yml; check `swarm-core / pin`)
 .github/workflows/benchmark-cell.yml   one benchmark cell at a pinned source_sha (reusable-benchmark-cell.yml, build mode); dispatched by ns3-campaign
+tools/check_configuration.py   docs/configuration.md has one row per core::Config field and its ns-3 attribute, with the type, default and range in the code (--self-test; `make api-surface`, check `api-surface`)
 tools/bench/campaigns/   campaign plans: smoke.yaml (the change-test smoke against the base), anchor.yaml (the anchor, generation bee-anchor-2)
 results/cells/<gen>/     the collected cells of each campaign that gates a release (bee-anchor-2: the v0.2.0 anchor, docs/benchmarks/v0.2.0-anchor.md; bee-anchor-w05c: a run recorded as not an anchor verdict, docs/benchmarks/bee-anchor-w05c.md; bee-anchor-w05e: the v1.0.0 anchor, docs/benchmarks/v1.0.0-anchor.md)
 results/cells/smoke-cost-seed-1/   smoke-shaped cells (no-op change test) that only seed the ns3-image check's cost estimate; they gate nothing
@@ -136,11 +137,12 @@ the image `ghcr.io/swarm-routing/ns3-dev@sha256:05d9448b63152ced60fcbe46ddb65775
 `smoke.yaml` is the change-test smoke: BeeAdHoc at a PR's head against its base,
 two families (`grid-rwp`, `static-mesh`), 20 paired seeds. For a PR that
 changes `core/` or `ns3/`, copy it with a new `generation` and the PR's base
-and head commits in `pins`, then:
+and head commits in `pins`. Run the campaign client from an unmodified
+sim-tools checkout at the tag `ns3.yml` pins (it uses your GitHub access), then:
 
 ```bash
 pip install pyyaml                                    # a YAML plan needs PyYAML
-C="python3 ../ns3-tools/python/ns3_tool/campaign.py"   # or ns3-campaign (pip install ../ns3-tools/python)
+C="python3 ../sim-tools/python/ns3_tool/campaign.py"   # or ns3-campaign (pip install ../sim-tools/python)
 $C plan P.yaml                                        # every job; dispatches nothing
 $C dispatch P.yaml --cap 4                            # resumable: re-run until every label is logged
 $C status P.yaml --brief                              # poll lightly (15 min)

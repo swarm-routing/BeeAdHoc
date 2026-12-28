@@ -38,14 +38,14 @@ git clone https://github.com/swarm-routing/BeeAdHoc.git
 git clone --branch "$(sed -nE 's#^[[:space:]]*swarm-core=swarm-routing/swarm-adapter-ns3@(v[^[:space:]]+)[[:space:]]*$#\1#p' BeeAdHoc/.github/workflows/ns3.yml | head -1)" \
     https://github.com/swarm-routing/swarm-adapter-ns3.git
 # only for the comparison harness ("Run"): sim-tools (formerly ns3-tools) at the
-# release ns3.yml names, checked out as ../ns3-tools for the mounts below
+# release ns3.yml names
 git clone --branch "$(sed -n 's#.*routing-bench=swarm-routing/sim-tools@\(v[^:]*\):.*#\1#p' BeeAdHoc/.github/workflows/ns3.yml | head -1)" \
-    https://github.com/swarm-routing/sim-tools.git ns3-tools
+    https://github.com/swarm-routing/sim-tools.git
 cd BeeAdHoc
 ```
 
 All three checkouts sit side by side; the commands below mount them as
-`../swarm-adapter-ns3` and `../ns3-tools`. There are no submodules.
+`../swarm-adapter-ns3` and `../sim-tools`. There are no submodules.
 
 ## Dependencies
 
@@ -113,15 +113,15 @@ docker run --rm -v "$PWD:/src/beeadhoc:ro" -v "$PWD/../swarm-adapter-ns3:/src/sw
     ns3-build-contrib --run "beeadhoc-example --seed=1" swarm-core=/src/swarm-adapter-ns3 beeadhoc=/src/beeadhoc/ns3
 ```
 
-The harness arm: `routing-compare`, from swarm-routing/ns3-tools, runs `beeadhoc`
+The harness arm: `routing-compare`, from swarm-routing/sim-tools, runs `beeadhoc`
 on a scenario and prints the `##RUN##` line (delivery ratio, delay,
-overhead) CI's smoke reads. With ns3-tools cloned next to this repository:
+overhead) CI's smoke reads. With sim-tools cloned next to this repository:
 
 ```bash
 docker run --rm -v "$PWD:/src/beeadhoc:ro" -v "$PWD/../swarm-adapter-ns3:/src/swarm-adapter-ns3:ro" \
-    -v "$PWD/../ns3-tools:/src/ns3-tools:ro" ghcr.io/swarm-routing/ns3-dev:latest-debug \
+    -v "$PWD/../sim-tools:/src/sim-tools:ro" ghcr.io/swarm-routing/ns3-dev:latest-debug \
     ns3-build-contrib --run "routing-compare --scenario=paper --nNodes=20 --time=30 --runs=1 --protocols=beeadhoc" \
-    swarm-core=/src/swarm-adapter-ns3 routing-bench=/src/ns3-tools/ns3/routing-bench beeadhoc=/src/beeadhoc/ns3
+    swarm-core=/src/swarm-adapter-ns3 routing-bench=/src/sim-tools/ns3/routing-bench beeadhoc=/src/beeadhoc/ns3
 ```
 
 Paired comparisons over many seeds (a change test, the anchor against the
@@ -184,6 +184,7 @@ make check            # lint, both test levels, headers and org-sync together
 | `swarm-core-pin.yml` | `swarm-core / pin` | `swarm-core.lock` matches its release, `vcpkg.json`'s override and the registry baseline name the same version, and no newer release is out | yes |
 | `ns3.yml` | `codecov`, the canary leg | coverage upload; the build on the dependencies' `main` | no |
 | `benchmark-cell.yml` | | one benchmark cell, dispatched by `ns3-campaign` | no (manual) |
+| `api-surface.yml` | `api-surface` | `docs/api-surface.txt` matches the `core/` headers, and `docs/configuration.md` the parameters in the code (`make api-surface`) | no |
 | `org-sync.yml` | `check / org-sync` | the org-managed files match the templates | yes |
 | `pr-title.yml` | `title / title` | the PR title is a lowercase Conventional Commit | yes |
 | `review-gate.yml` | `review / coderabbit` | CodeRabbit has reviewed the PR | yes |

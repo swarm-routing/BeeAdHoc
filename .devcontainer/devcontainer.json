@@ -22,6 +22,8 @@
   "remoteUser": "root",
 
   "postCreateCommand": "bash .devcontainer/post-create.sh",
+  // the editor opens when the build and the tests are done, not before
+  "waitFor": "postCreateCommand",
 
   "customizations": {
     "vscode": {

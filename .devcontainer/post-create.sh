@@ -10,13 +10,14 @@
 # reusable-ns3-ci.yml (`modules:` and `dependencies:`), so any protocol's
 # repository can use this file (it came from swarm-adapter-ns3,
 # swarm-routing/swarm-adapter-ns3#404). A dependency is cloned beside this
-# checkout, where the Makefile looks for it too; a checkout already there is
-# used as it is, at any revision, unless its origin is another repository.
+# checkout, under its repository's name, where docs/development.md puts it too;
+# a checkout already there is used as it is, at any revision, unless its origin
+# is another repository.
 set -euo pipefail
 unset GIT_DIR GIT_WORK_TREE  # set by a git hook, they would redirect every git call below
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-workflow=$(grep -l 'uses: .*/reusable-ns3-ci\.yml@' .github/workflows/*.yml | head -n 1)
+workflow=$(grep -l 'uses: .*/reusable-ns3-ci\.yml@' .github/workflows/*.yml | head -n 1) || true
 [ -n "$workflow" ] || { echo "post-create: no workflow calls reusable-ns3-ci.yml" >&2; exit 1; }
 
 # the value of a `key:` in the workflow: one line, or the lines of a `|`, `|-` or `|+` block
@@ -61,7 +62,13 @@ for dep in $(value dependencies); do  # name=owner/repo@tag[:subdirectory]
     fi
   else
     echo ">> $name: cloning $repo $ref into $dir"
-    git -c advice.detachedHead=false clone -q --depth 1 --branch "$ref" "https://github.com/$repo" "$dir"
+    # under its name only once complete: a rerun would take a clone that was
+    # killed halfway for a checkout
+    part=$(mktemp -d "$dir.XXXXXX")
+    trap 'rm -rf "$part"' EXIT
+    git -c advice.detachedHead=false clone -q --depth 1 --branch "$ref" "https://github.com/$repo" "$part/clone"
+    mv -T "$part/clone" "$dir"
+    rmdir "$part"
   fi
   dirs+=("$name=$dir/$sub")
 done
