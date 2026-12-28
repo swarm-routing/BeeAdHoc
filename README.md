@@ -73,9 +73,9 @@ sequenceDiagram
 
 **Finding a route.** A source with data and no route holds the data and broadcasts a forward scout. Each relay adds itself and its battery level and passes the scout on once. The destination sends every copy back on the way it came, and each one that returns becomes a forager: a complete route to that destination. Without an answer, the source sends the next scout farther, up to `MaxScoutTtl` hops, and then gives up.
 
-**Using it.** The node picks one of its own foragers at random (a foreign one, below, only when it has none) for each data packet and writes the whole route into the packet. A forager gets a number of dances, which are repeated uses: more for a short route whose nodes have full batteries. A forager with no dances left, or older than two seconds, is not repeated any more: a packet uses it up, or it is thrown away for its age unless it is the last. So routes are renewed all the time.
+**Using it.** The node picks one of its own foragers at random (a foreign one, below, only when it has none) for each data packet and writes the whole route into the packet. A forager gets a number of dances, which are repeated uses: more for a short route whose nodes have full batteries. A forager with no dances left, or older than `ForagerDanceTime` (default 2 seconds), is not repeated any more: a packet uses it up, or it is thrown away for its age unless it is the last. So routes are renewed all the time.
 
-**Bringing foragers home.** The destination keeps the reversed route of each data packet as a foreign forager. It gives them back to the source on its TCP acknowledgements, or, when traffic flows one way only, sends 20 of them home in one packet, a swarm. When a link fails, the node removes every forager that starts with it.
+**Bringing foragers home.** The destination keeps the reversed route of each data packet as a foreign forager. It gives them back to the source on its TCP acknowledgements, or, when traffic flows one way only, sends `SwarmSize` of them (default 20) home in one packet, a swarm. When a link fails, the node removes every forager that starts with it.
 
 The layers and classes: [docs/architecture.md](docs/architecture.md). Every mechanism against its source, and each deviation: [docs/fidelity.md](docs/fidelity.md).
 

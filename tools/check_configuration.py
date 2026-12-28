@@ -26,9 +26,9 @@ CONFIG = "core/beeadhoc-config.h"
 ADAPTER = "ns3/model/beeadhoc-routing-protocol.cc"
 LIMITS = "ns3/model/beeadhoc-header.h"
 PAGE = "docs/configuration.md"
-TYPE_ID = "ns3::beeadhoc::RoutingProtocol"
 HEADER = ["Name", "Type", "Default", "Unit", "Range", "Source", "Set by"]
 FIELD = re.compile(r"([\w:]+) (\w+) = ([^;]+)")
+TYPE_ID = re.compile(r'\bTypeId\("([\w:]+)"\)')
 CONSTANT = re.compile(r"constexpr [\w:]+ (k\w+) = std::numeric_limits<(\w+)>::max\(\);")
 ATTRIBUTE = re.compile(
     r'"(\w+)",.*?\w+Value\((?:ToNs3Time\()?kDefaults\.(\w+)\)+, '
@@ -133,6 +133,9 @@ def compare(source, header, limits, page):
     want, unread = attributes(source, header, limits)
     if not want:
         return [f"{ADAPTER} has no attribute this check can read", *unread]
+    type_ids = TYPE_ID.findall(source)
+    if len(type_ids) != 1:
+        return [f"{ADAPTER}: {len(type_ids)} registered TypeIds, this check reads one", *unread]
     rows, problems = table(page)
     problems += unread
     problems += [f"{n}: in the code, no row" for n in sorted(want.keys() - rows.keys())]
@@ -149,7 +152,7 @@ def compare(source, header, limits, page):
             "Field": field,
             "Type": f"`{kind}`",
             "Range": values,
-            "Set by": f"`{TYPE_ID}::{name}`",
+            "Set by": f"`{type_ids[0]}::{name}`",
         }
         problems += [
             f"{name}: {column} is {cells[column]}, the code has {value}"
@@ -180,8 +183,10 @@ def self_test():
             f"   Access<{value}Value, &core::Config::{field}>(),\n   {checker})\n"
         )
 
+    type_id = "ns3::x::Protocol"
     source = (
-        attribute("Wait", "Time", "wait", "MakeTimeChecker(Time(0))")
+        f'TypeId("{type_id}")\n'
+        + attribute("Wait", "Time", "wait", "MakeTimeChecker(Time(0))")
         + attribute("Hops", "Uinteger", "hops", "MakeUintegerChecker<uint32_t>(1, kLimit)")
         + attribute("Dances", "Uinteger", "dances", f"MakeUintegerChecker<uint32_t>(0, {INT_MAX})")
         + attribute("Cap", "Uinteger", "cap", "MakeUintegerChecker<uint16_t>()")
@@ -191,7 +196,7 @@ def self_test():
 
     def row(name, field, *cells):
         return (
-            f"| `{name}` (x, `{field}`): text | {' | '.join(cells)} | src | `{TYPE_ID}::{name}` |\n"
+            f"| `{name}` (x, `{field}`): text | {' | '.join(cells)} | src | `{type_id}::{name}` |\n"
         )
 
     good = (
@@ -236,11 +241,14 @@ def self_test():
         ("a field without an attribute", source, header.replace("};", "    int extra = 1;\n};")),
         ("a field it cannot read", source, header.replace("};", "    bool extra{false};\n};")),
         ("an attribute of another field", source.replace("Config::cap", "Config::hops"), header),
+        ("a renamed TypeId", source.replace(type_id, "ns3::x::Renamed"), header),
+        ("no TypeId", source.replace("TypeId(", "Type("), header),
     ]
-    # an attribute it cannot read is also a field without one and a row without code
+    # an attribute it cannot read is also a field without one and a row without code;
+    # a renamed TypeId is wrong in each of the five rows
     failed += [
         n
-        for (n, s, h), count in zip(codes, (1, 1, 1, 1, 1, 3))
+        for (n, s, h), count in zip(codes, (1, 1, 1, 1, 1, 3, 5, 1))
         if len(compare(s, h, limits, good)) != count
     ]
     failed += ["no attribute"] if not compare("", header, limits, good) else []

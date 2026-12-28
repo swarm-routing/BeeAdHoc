@@ -729,6 +729,8 @@ private:
                 ? p->TraceConnectWithoutContext(
                       on, Callback<void, uint8_t, bool, uint32_t>(
                               [report](uint8_t, bool, uint32_t) { report(); }))
+            : on == "SwarmTx" ? p->TraceConnectWithoutContext(
+                                    on, Callback<void, uint32_t>([report](uint32_t) { report(); }))
             : on == "ControlRx"
                 ? p->TraceConnectWithoutContext(on, Callback<void, uint8_t, uint32_t>(
                                                         [report](uint8_t, uint32_t) { report(); }))
@@ -1135,8 +1137,8 @@ public:
 
 private:
     void DoRun() override {
-        for (const std::string on :
-             {"ControlTx", "ScoutTx", "ControlRx", "RouteChanged", "DataDecision", "StateSize"}) {
+        for (const std::string on : {"ControlTx", "ScoutTx", "SwarmTx", "ControlRx", "RouteChanged",
+                                     "DataDecision", "StateSize"}) {
             uint32_t downs = 0;
             for (const uint32_t node : {0u, 1u, 3u}) {
                 for (const auto& [report, downFor] : std::vector<std::pair<uint32_t, double>>{
@@ -1150,7 +1152,8 @@ private:
                     chain.attributes = {{"ScoutResendInterval", Create<TimeValue>(Seconds(0.45))},
                                         {"InitialScoutTtl", Create<UintegerValue>(1)}};
                     chain.downFrom = Chain::DownFrom{on, node, report, op, downFor};
-                    const ChainRun r = chain.Run(1, 16);
+                    const ChainRun r =
+                        chain.Run(1, on == "SwarmTx" ? 45 : 16);  // a swarm needs 20 foragers
                     if (r.downAt.IsZero()) continue;  // that node makes fewer such reports
                     ++downs;
                     std::ostringstream at;
