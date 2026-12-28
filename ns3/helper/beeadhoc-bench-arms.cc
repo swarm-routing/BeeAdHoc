@@ -9,6 +9,7 @@
 // lines run the new module unchanged. The two never share a build: a
 // duplicate name aborts.
 #include "ns3/beeadhoc-helper.h"
+#include "ns3/beeadhoc-routing-protocol.h"
 #include "ns3/routing-bench-arm.h"
 
 namespace ns3 {
@@ -26,8 +27,18 @@ public:
     }
     // InstallRouting only names the helper; the monitors BeeAdHocHelper::Install
     // would add (a WifiLinkMonitor per wifi node, an EnergyMetricHook per node
-    // with an energy source) are added here instead.
-    void AfterStack(bench::RunContext& run) override { SwarmMonitorHelper().Install(run.nodes); }
+    // with an energy source) are added here instead. The harness accounts energy
+    // itself and installs a source only on request, so the battery is read
+    // through its probe (#106), a pure read of the joules it has booked: it
+    // schedules nothing and draws no random number.
+    void AfterStack(bench::RunContext& run) override {
+        SwarmMonitorHelper().Install(run.nodes);
+        if (run.energyJ <= 0.0 || !run.residualEnergy) return;  // accounting off
+        for (uint32_t i = 0; i < run.nodes.GetN(); ++i) {
+            run.nodes.Get(i)->GetObject<RoutingProtocol>()->SetEnergyProbe(
+                MakeBoundCallback(run.residualEnergy, i));
+        }
+    }
 
 private:
     BeeAdHocHelper m_helper;

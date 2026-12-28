@@ -36,8 +36,10 @@
 //    core::Router::start when the node comes back (fidelity row "A node leaves
 //    and joins again").
 //  - the battery: the node's EnergyMetricHook through the base's
-//    EnergyProvider() port (swarm-core's IEnergyProvider); with none, the
-//    source is Unknown and the core reads "no battery data", level 7 (§13.1.2).
+//    EnergyProvider() port (swarm-core's IEnergyProvider), else the probe
+//    SetEnergyProbe names (routing-bench's own energy accounting, #106); with
+//    neither, the source is Unknown and the core reads "no battery data",
+//    level 7 (§13.1.2).
 // Every data packet is the energy type: the kernel module measures only
 // energy (§13.2.2), and the base hands the adapter no IP header to read a TOS
 // from (accepted by the maintainer on 2026-11-11,
@@ -45,6 +47,7 @@
 #ifndef BEEADHOC_ROUTING_PROTOCOL_H
 #define BEEADHOC_ROUTING_PROTOCOL_H
 
+#include "ns3/callback.h"
 #include "ns3/nstime.h"
 #include "ns3/swarm-ns3-ports.h"
 #include "ns3/swarm-routing-base.h"
@@ -86,6 +89,14 @@ public:
     /// the simulation starts.
     const core::Config& CoreConfig() const { return *m_config; }
 
+    /// The node's residual battery fraction (0..1, NaN: no reading), for a
+    /// host that accounts energy without an ns-3 EnergySource, as routing-bench
+    /// does (#106). Read only while the node has no EnergyMetricHook reading,
+    /// each time the core writes this node's level. `probe` must be a pure
+    /// read: it schedules nothing and draws no random number, so setting it
+    /// changes a run only through the levels.
+    void SetEnergyProbe(Callback<double> probe) { m_energyProbe = probe; }
+
     /// A scout this node sent: (core::ScoutMode as its wire byte, broadcast,
     /// the 24-bit info field it carries).
     typedef void (*ScoutTxCallback)(uint8_t mode, bool broadcast, uint32_t info);
@@ -118,7 +129,8 @@ protected:
 
 private:
     /// The core's energy port: the base's EnergyProvider() read on every
-    /// call, so an EnergyMetricHook installed after the protocol is still seen.
+    /// call, so an EnergyMetricHook installed after the protocol is still
+    /// seen; without a reading there, m_energyProbe.
     class EnergyPort : public swarm::core::IEnergyProvider {
     public:
         explicit EnergyPort(const RoutingProtocol& owner) : m_owner(owner) {}
@@ -146,6 +158,7 @@ private:
     /// mutable reference; SwarmClock is stateless, so this one reads the same.
     SwarmClock m_clock;
     EnergyPort m_energy{*this};
+    Callback<double> m_energyProbe;  ///< null: none (SetEnergyProbe)
     /// The accessor of the attribute, of ns-3 value type `Value`, that is the
     /// core::Config member `Field` points to; `V` is the type `Value` holds (a
     /// core time in seconds is an ns3::Time).
