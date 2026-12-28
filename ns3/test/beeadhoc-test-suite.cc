@@ -18,6 +18,8 @@
 //   and the values set reach the router and the decoders' caps;
 // - the battery port: a relay draining an ns-3 energy source shows up, through
 //   the EnergyMetricHook, as its 3-bit level in the returned scout's info;
+// - beside routing-bench, its arm: the harness's energy accounting shows up in
+//   the scout's info too (#106, beeadhoc-bench-arm-test.cc);
 // - the node lifecycle (#99): a relay crashed or shut down and restarted keeps no
 //   route, and delivery recovers;
 // - determinism: the same seed gives the same scout and delivery trace,
@@ -54,6 +56,11 @@
 #include <vector>
 
 using namespace ns3;
+
+#ifdef BEEADHOC_BENCH_ARM
+TestCase* MakeBeeAdHocBenchArmTestCase();  // beeadhoc-bench-arm-test.cc
+#endif
+
 using ::beeadhoc::core::Scout;
 using ::beeadhoc::core::ScoutMode;
 
@@ -1074,6 +1081,9 @@ public:
         AddTestCase(new ChainDeliveryTestCase, TestCase::Duration::QUICK);
         AddTestCase(new SwarmTestCase, TestCase::Duration::QUICK);
         AddTestCase(new BatteryTestCase, TestCase::Duration::QUICK);
+#ifdef BEEADHOC_BENCH_ARM
+        AddTestCase(MakeBeeAdHocBenchArmTestCase(), TestCase::Duration::QUICK);
+#endif
         AddTestCase(new AttributesTestCase, TestCase::Duration::QUICK);
         AddTestCase(new ConfiguredRunTestCase, TestCase::Duration::QUICK);
         AddTestCase(new LateWriteTestCase, TestCase::Duration::QUICK);

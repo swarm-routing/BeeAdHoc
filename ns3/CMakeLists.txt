@@ -35,11 +35,15 @@ endif()
 # module CMakeLists for library tokens, and `beeadhoc` must also build alone
 # (routing-bench README, "Registering an arm").
 set(beeadhoc_bench_sources)
+set(beeadhoc_bench_tests)
 set(beeadhoc_bench_libs)
 set(beeadhoc_bench_module routing-bench)
 if(EXISTS ${PROJECT_SOURCE_DIR}/contrib/${beeadhoc_bench_module}/CMakeLists.txt
    AND beeadhoc_bench_module IN_LIST ns3-all-enabled-modules)
   set(beeadhoc_bench_sources helper/beeadhoc-bench-arms.cc)
+  set(beeadhoc_bench_tests test/beeadhoc-bench-arm-test.cc)
+  # the suite adds the arm's test only where the arm is compiled
+  set_source_files_properties(test/beeadhoc-test-suite.cc PROPERTIES COMPILE_DEFINITIONS BEEADHOC_BENCH_ARM)
   set(beeadhoc_bench_lib lib${beeadhoc_bench_module})
   set(beeadhoc_bench_libs ${${beeadhoc_bench_lib}})
 endif()
@@ -69,4 +73,5 @@ build_lib(
     ${beeadhoc_core_dir}/test/test-scout.cc
     ${beeadhoc_core_dir}/test/test-swarm.cc
     test/beeadhoc-test-suite.cc
+    ${beeadhoc_bench_tests}
 )

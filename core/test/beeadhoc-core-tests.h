@@ -36,6 +36,7 @@ void TestTrailerRoundtrip(Checker& c);
 void TestTrailerFailsClosed(Checker& c);
 void TestTrailerFuzz(Checker& c);
 void TestForwardChain(Checker& c);
+void TestDeliverShortRoute(Checker& c);
 void TestForeignHome(Checker& c);
 void TestPiggybackTcpAcksOnly(Checker& c);
 void TestDataEndsSearch(Checker& c);

@@ -177,6 +177,29 @@ void TestForwardChain(Checker& c) {
             "a delivered route with a repeat leaves no forager");
 }
 
+void TestDeliverShortRoute(Checker& c) {
+    // A delivered route names its source and this node, so it has at least 2
+    // nodes (#388). The 1-node route passes every other check of deliverData.
+    struct Delivered : swarm::core::IRouterObserver {
+        int count = 0;
+        void onDataDecision(NodeAddress, RouteAction a) override {
+            count += a == RouteAction::Deliver;
+        }
+    } delivered;
+    Network net(2, farScouts(), 14, 0.001, &delivered);
+    net.chain();
+    const auto refused = [&](const RouteTrailer& t, const std::string& what) {
+        net.at(1).deliverData(t, ForagerType::Energy);
+        c.check(net.at(1).foragers().destinations() == 0, what + ": no forager stored");
+        c.check(delivered.count == 0, what + ": not reported as delivered");
+    };
+    refused({{1}, 0, std::nullopt}, "a route of 1 node");
+    refused({{}, 0, std::nullopt}, "a route of 0 nodes");
+    net.at(1).deliverData({{0, 1}, 0, std::nullopt}, ForagerType::Energy);
+    c.check(net.at(1).foragers().size(0, ForagerType::Energy) == 1 && delivered.count == 1,
+            "a route of 2 nodes, the shortest one, is taken");
+}
+
 void TestForeignHome(Checker& c) {
     Config config = farScouts();
     config.piggybackOnTcpAcksOnly = false;  // the switch off: on any data packet
