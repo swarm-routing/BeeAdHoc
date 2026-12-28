@@ -244,7 +244,13 @@ RoutingProtocol::RoutingProtocol() : m_config(std::make_unique<core::Config>()) 
 RoutingProtocol::~RoutingProtocol() = default;
 
 swarm::core::EnergySnapshot RoutingProtocol::EnergyPort::snapshot() const {
-    return m_owner.EnergyProvider().snapshot();
+    const auto own = m_owner.EnergyProvider().snapshot();
+    if (own.source != swarm::core::PowerSource::Unknown || m_owner.m_energyProbe.IsNull()) {
+        return own;
+    }
+    const double fraction = m_owner.m_energyProbe();
+    if (std::isnan(fraction)) return own;
+    return {swarm::core::PowerSource::Battery, fraction};
 }
 
 void RoutingProtocol::DoInitialize() {
