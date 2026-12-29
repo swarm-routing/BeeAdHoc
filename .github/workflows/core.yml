@@ -78,6 +78,13 @@ jobs:
             -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" -DVCPKG_INSTALLED_DIR="$PWD/build/vcpkg_installed"
           cmake --build build/debug -j "$(nproc)"
           ctest --test-dir build/debug --output-on-failure --no-tests=error
+      # Release and -fPIC, the flags its vcpkg port gets: GCC warns differently there than in debug
+      - name: Build and test (release, -fPIC, as the vcpkg port; swarm-routing/.github#922)
+        if: steps.changes.outputs.docs-only != 'true'
+        uses: swarm-routing/.github/.github/actions/core-release@8700690c75f7462ec176277f2c703a2c6d2813ea # main@2026-12-29
+        timeout-minutes: 10
+        with:
+          toolchain: ${{ steps.vcpkg.outputs.toolchain }}
       - name: clang-tidy (org .clang-tidy, findings are errors; core/ sources, tests excluded; swarm-routing/.github#635)
         if: steps.changes.outputs.docs-only != 'true'
         timeout-minutes: 5
